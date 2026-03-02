@@ -21,11 +21,15 @@ func New(usecase *bot_usecases.UseCase, client domain.BotClient) (*Handler, erro
 func (h *Handler) Reply(chatID int64, text string) {
 	err := h.client.SendMessage(chatID, text)
 	if err != nil {
-		slog.Info("Error sending message", "error", err)
+		slog.Error("Error sending message", "error", err)
 	}
 }
 
-func (h *Handler) ReplyUnknownMessage(_ context.Context, msg *tgbotapi.Message) {
+func (h *Handler) ReplyUnknownMessage(ctx context.Context, msg *tgbotapi.Message) {
 	chatID := msg.Chat.ID
-	h.Reply(chatID, "Я тебя не понимаю. Воспользуйся /help, чтобы посмотреть список доступных команд.")
+	text, err := h.uc.UnknownCommand(ctx)
+	if err != nil {
+		slog.Error("Error getting message", "error", err)
+	}
+	h.Reply(chatID, text)
 }

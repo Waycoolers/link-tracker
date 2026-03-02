@@ -10,7 +10,7 @@ import (
 func (uc *UseCase) Start(ctx context.Context, userID int64, chatID int64, name string, username string) (string, error) {
 	user, _ := uc.userRepo.FindByID(ctx, userID)
 	if user != nil {
-		return fmt.Sprintf("С возвращением, %v!", user.Name), nil
+		return fmt.Sprintf("С возвращением, %s!", user.Name), nil
 	}
 
 	newUser := &domain.User{

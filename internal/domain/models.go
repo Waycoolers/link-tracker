@@ -6,3 +6,8 @@ type User struct {
 	Username string
 	ChatID   int64
 }
+
+type Command struct {
+	Command     string
+	Description string
+}

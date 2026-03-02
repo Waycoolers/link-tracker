@@ -10,7 +10,7 @@ type BotClient interface {
 	SendMessage(chatID int64, text string) error
 	StopReceivingUpdates()
 	GetUpdatesChan() <-chan tgbotapi.Update
-	SetCommands(commands []tgbotapi.BotCommand) error
+	SetCommands(commands []Command) error
 }
 
 type UserRepo interface {

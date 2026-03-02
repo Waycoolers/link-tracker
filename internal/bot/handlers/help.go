@@ -12,7 +12,7 @@ func (h *Handler) Help(ctx context.Context, msg *tgbotapi.Message) {
 
 	commands, err := h.uc.Help(ctx)
 	if err != nil {
-		slog.Info("Error getting help commands", "error", err)
+		slog.Error("Error getting help commands", "error", err)
 	}
 
 	text := "Список доступных команд:\n\n"

@@ -35,28 +35,31 @@ func clearOldUpdates(api *tgbotapi.BotAPI) error {
 	return nil
 }
 
+const updatesTimeout = 60
+
 type TelegramClient struct {
 	api *tgbotapi.BotAPI
 }
 
 func (c *TelegramClient) GetUpdatesChan() <-chan tgbotapi.Update {
+	// Удаляем все обновления, которые приходили пока бот был выключен
 	if err := clearOldUpdates(c.api); err != nil {
-		slog.Info("Error clearing old updates", "error", err)
+		slog.Error("Error clearing old updates", "error", err)
 	}
 
 	u := tgbotapi.NewUpdate(0)
-	u.Timeout = 60
+	u.Timeout = updatesTimeout
 	return c.api.GetUpdatesChan(u)
 }
 
-func NewTelegramClient(cfg *config.Config) domain.BotClient {
+func NewTelegramClient(cfg *config.Config) (domain.BotClient, error) {
 	api, err := tgbotapi.NewBotAPI(cfg.Bot.Token)
 	if err != nil {
-		slog.Error("Error creating telegram client", "error", err)
+		return nil, err
 	}
 	return &TelegramClient{
 		api: api,
-	}
+	}, nil
 }
 
 func (c *TelegramClient) SendMessage(chatID int64, text string) error {
@@ -64,7 +67,7 @@ func (c *TelegramClient) SendMessage(chatID int64, text string) error {
 	msg.ParseMode = "HTML"
 	_, err := c.api.Send(msg)
 	if err != nil {
-		slog.Info("Error sending response", "error", err)
+		slog.Error("Error sending response", "error", err)
 	}
 	slog.Info("Bot replied", "text", text)
 	return err
@@ -74,8 +77,12 @@ func (c *TelegramClient) StopReceivingUpdates() {
 	c.api.StopReceivingUpdates()
 }
 
-func (c *TelegramClient) SetCommands(commands []tgbotapi.BotCommand) error {
-	cfg := tgbotapi.NewSetMyCommands(commands...)
+func (c *TelegramClient) SetCommands(commands []domain.Command) error {
+	tgCommands := make([]tgbotapi.BotCommand, len(commands))
+	for i, command := range commands {
+		tgCommands[i] = tgbotapi.BotCommand(command)
+	}
+	cfg := tgbotapi.NewSetMyCommands(tgCommands...)
 	_, err := c.api.Request(cfg)
 	if err != nil {
 		slog.Error("Failed to set bot commands", "error", err)

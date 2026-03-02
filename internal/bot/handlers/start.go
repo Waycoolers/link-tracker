@@ -15,7 +15,7 @@ func (h *Handler) Start(ctx context.Context, msg *tgbotapi.Message) {
 
 	text, err := h.uc.Start(ctx, userID, chatID, name, username)
 	if err != nil {
-		slog.Info("Error while starting user", "error", err)
+		slog.Error("Error while starting user", "error", err)
 	}
 
 	h.Reply(chatID, text)

@@ -5,6 +5,7 @@ import (
 	"log/slog"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot_usecases"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/bot/commands"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/bot/handlers"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/config"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
@@ -18,7 +19,10 @@ type Bot struct {
 }
 
 func New(cfg *config.Config) (*Bot, error) {
-	client := telegram_bot.NewTelegramClient(cfg)
+	client, err := telegram_bot.NewTelegramClient(cfg)
+	if err != nil {
+		return nil, err
+	}
 	userRepo := memory.NewUserRepository()
 	uc, err := bot_usecases.New(userRepo)
 	if err != nil {
@@ -31,6 +35,11 @@ func New(cfg *config.Config) (*Bot, error) {
 	router, err := NewRouter(handler)
 	if err != nil {
 		return nil, err
+	}
+
+	err = client.SetCommands(commands.Commands)
+	if err != nil {
+		slog.Warn("Error setting commands", "error", err)
 	}
 
 	return &Bot{Client: client, router: router}, nil
