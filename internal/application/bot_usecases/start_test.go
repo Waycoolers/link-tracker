@@ -11,12 +11,12 @@ type mockUserRepo struct {
 	user *domain.User
 }
 
-func (ur *mockUserRepo) Save(ctx context.Context, user *domain.User) error {
+func (ur *mockUserRepo) Save(_ context.Context, user *domain.User) error {
 	ur.user = user
 	return nil
 }
 
-func (ur *mockUserRepo) FindByID(ctx context.Context, id int64) (*domain.User, error) {
+func (ur *mockUserRepo) FindByID(_ context.Context, _ int64) (*domain.User, error) {
 	return ur.user, nil
 }
 
