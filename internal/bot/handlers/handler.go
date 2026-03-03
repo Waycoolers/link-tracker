@@ -4,7 +4,6 @@ import (
 	"context"
 	"log/slog"
 
-	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot_usecases"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
 )
@@ -25,8 +24,8 @@ func (h *Handler) Reply(chatID int64, text string) {
 	}
 }
 
-func (h *Handler) ReplyUnknownMessage(ctx context.Context, msg *tgbotapi.Message) {
-	chatID := msg.Chat.ID
+func (h *Handler) ReplyUnknownMessage(ctx context.Context, msg *domain.Message) {
+	chatID := msg.ChatID
 	text, err := h.uc.UnknownCommand(ctx)
 	if err != nil {
 		slog.Error("Error getting message", "error", err)

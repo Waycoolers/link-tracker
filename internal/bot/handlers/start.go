@@ -4,14 +4,14 @@ import (
 	"context"
 	"log/slog"
 
-	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
 )
 
-func (h *Handler) Start(ctx context.Context, msg *tgbotapi.Message) {
-	chatID := msg.Chat.ID
-	userID := msg.From.ID
-	name := msg.From.FirstName
-	username := msg.From.UserName
+func (h *Handler) Start(ctx context.Context, msg *domain.Message) {
+	chatID := msg.ChatID
+	userID := msg.UserID
+	name := msg.FirstName
+	username := msg.UserName
 
 	text, err := h.uc.Start(ctx, userID, chatID, name, username)
 	if err != nil {

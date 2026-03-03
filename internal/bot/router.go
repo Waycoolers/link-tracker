@@ -4,8 +4,8 @@ import (
 	"context"
 	"log/slog"
 
-	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/bot/handlers"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
 )
 
 type Router struct {
@@ -16,7 +16,7 @@ func NewRouter(handler *handlers.Handler) (*Router, error) {
 	return &Router{h: handler}, nil
 }
 
-func (r Router) HandleUpdate(ctx context.Context, update tgbotapi.Update) {
+func (r Router) HandleUpdate(ctx context.Context, update domain.Update) {
 	if update.CallbackQuery != nil {
 		return
 	} else if update.Message != nil {
@@ -25,7 +25,7 @@ func (r Router) HandleUpdate(ctx context.Context, update tgbotapi.Update) {
 	}
 }
 
-func (r Router) handleMessage(ctx context.Context, msg *tgbotapi.Message) {
+func (r Router) handleMessage(ctx context.Context, msg *domain.Message) {
 	text := msg.Text
 
 	slog.Info("User wrote", "text", text)

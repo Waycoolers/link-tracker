@@ -41,7 +41,7 @@ type TelegramClient struct {
 	api *tgbotapi.BotAPI
 }
 
-func (c *TelegramClient) GetUpdatesChan() <-chan tgbotapi.Update {
+func (c *TelegramClient) GetUpdatesChan() <-chan domain.Update {
 	// Удаляем все обновления, которые приходили пока бот был выключен
 	if err := clearOldUpdates(c.api); err != nil {
 		slog.Error("Error clearing old updates", "error", err)
@@ -49,7 +49,38 @@ func (c *TelegramClient) GetUpdatesChan() <-chan tgbotapi.Update {
 
 	u := tgbotapi.NewUpdate(0)
 	u.Timeout = updatesTimeout
-	return c.api.GetUpdatesChan(u)
+	tgChan := c.api.GetUpdatesChan(u)
+	domainChan := make(chan domain.Update)
+
+	go func() {
+		defer close(domainChan)
+		for upd := range tgChan {
+			domainChan <- convertUpdate(upd)
+		}
+	}()
+
+	return domainChan
+}
+
+func convertUpdate(upd tgbotapi.Update) domain.Update {
+	if upd.Message != nil {
+		return domain.Update{
+			Message: &domain.Message{
+				ChatID:    upd.Message.Chat.ID,
+				UserID:    upd.Message.From.ID,
+				UserName:  upd.Message.From.UserName,
+				FirstName: upd.Message.From.FirstName,
+				Text:      upd.Message.Text,
+			},
+			CallbackQuery: nil,
+		}
+	} else if upd.CallbackQuery != nil {
+		return domain.Update{
+			Message:       nil,
+			CallbackQuery: &domain.CallbackQuery{},
+		}
+	}
+	return domain.Update{}
 }
 
 func NewTelegramClient(cfg *config.Config) (domain.BotClient, error) {
