@@ -1,22 +1,11 @@
-package config
+package logger
 
 import (
 	"log/slog"
 	"os"
 )
 
-func Prepare() (*Config, error) {
-	cfg, err := load()
-	if err != nil {
-		return nil, err
-	}
-
-	setupLogger(cfg.LogLevel)
-
-	return cfg, nil
-}
-
-func setupLogger(level string) {
+func Init(level string) {
 	var lvl slog.Level
 	switch level {
 	case "debug":

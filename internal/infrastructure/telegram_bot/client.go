@@ -8,47 +8,16 @@ import (
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
 )
 
-func clearOldUpdates(api *tgbotapi.BotAPI) error {
-	var lastID int
-
-	for {
-		updates, err := api.GetUpdates(tgbotapi.UpdateConfig{
-			Offset:  0,
-			Limit:   100,
-			Timeout: 0,
-		})
-		if err != nil {
-			return err
-		}
-
-		if len(updates) == 0 {
-			break
-		}
-
-		lastID = updates[len(updates)-1].UpdateID
-		_, _ = api.GetUpdates(tgbotapi.UpdateConfig{
-			Offset: lastID + 1,
-			Limit:  1,
-		})
-	}
-
-	return nil
-}
-
-const updatesTimeout = 60
-
 type TelegramClient struct {
-	api *tgbotapi.BotAPI
+	api            *tgbotapi.BotAPI
+	updatesTimeout int
 }
+
+const updateOffset = 0
 
 func (c *TelegramClient) GetUpdatesChan() <-chan domain.Update {
-	// Удаляем все обновления, которые приходили пока бот был выключен
-	if err := clearOldUpdates(c.api); err != nil {
-		slog.Error("Error clearing old updates", "error", err)
-	}
-
-	u := tgbotapi.NewUpdate(0)
-	u.Timeout = updatesTimeout
+	u := tgbotapi.NewUpdate(updateOffset)
+	u.Timeout = c.updatesTimeout
 	tgChan := c.api.GetUpdatesChan(u)
 	domainChan := make(chan domain.Update)
 
@@ -89,7 +58,8 @@ func NewTelegramClient(cfg *config.Config) (domain.BotClient, error) {
 		return nil, err
 	}
 	return &TelegramClient{
-		api: api,
+		api:            api,
+		updatesTimeout: cfg.Bot.UpdatesTimeout,
 	}, nil
 }
 
