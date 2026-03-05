@@ -1,0 +1,81 @@
+package handlers
+
+import (
+	"context"
+
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/bot/application/bot_usecases"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/bot/bot/commands"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/bot/bot/state"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/bot/domain"
+)
+
+type Handler struct {
+	base     *baseHandler
+	scrapper *scrapperHandler
+	sm       *state.Machine
+}
+
+func New(usecase *bot_usecases.UseCase, botClient domain.BotClient) (*Handler, error) {
+	stateMachine := state.New()
+
+	scrapper, err := newScrapperHandler(usecase, botClient, stateMachine)
+	if err != nil {
+		return nil, err
+	}
+
+	base, err := newBaseHandler(usecase, botClient)
+	if err != nil {
+		return nil, err
+	}
+
+	return &Handler{scrapper: scrapper, base: base, sm: stateMachine}, nil
+}
+
+func (h *Handler) HandleMessage(ctx context.Context, msg *domain.Message) {
+	text := msg.Text
+
+	// Если введена команда, то сбрасываем state
+	allCommands := commands.Commands
+	for _, cmd := range allCommands {
+		if text == "/"+cmd.Command {
+			h.sm.ScrapperSM.SetStep(state.Empty)
+		}
+	}
+
+	step := h.sm.ScrapperSM.GetStep()
+	if step != state.Empty {
+		switch step {
+		case state.AwaitingTrackLink:
+			h.scrapper.HandleTrackLink(ctx, msg)
+		case state.AwaitingUntrackLink:
+			h.scrapper.HandleUntrackLink(ctx, msg)
+		case state.AwaitingTags:
+			h.scrapper.HandleAwaitingTags(ctx, msg)
+		default:
+			h.base.ReplyUnknownMessage(ctx, msg)
+		}
+	} else {
+		switch msg.Text {
+		case "/start":
+			h.base.Start(ctx, msg)
+		case "/help":
+			h.base.Help(ctx, msg)
+		case "/track":
+			h.scrapper.Track(ctx, msg)
+		case "/untrack":
+			h.scrapper.Untrack(ctx, msg)
+		case "/list":
+			h.scrapper.List(ctx, msg)
+		case "/cancel":
+			h.cancel(ctx, msg)
+		default:
+			h.base.ReplyUnknownMessage(ctx, msg)
+		}
+	}
+}
+
+func (h *Handler) cancel(_ context.Context, msg *domain.Message) {
+	chatID := msg.ChatID
+	h.sm.ScrapperSM.SetStep(state.Empty)
+	h.base.reply(chatID, "Действие отменено.")
+}
