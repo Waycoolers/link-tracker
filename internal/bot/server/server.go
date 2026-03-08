@@ -20,14 +20,13 @@ type HTTPServer struct {
 	server *http.Server
 }
 
-func NewHTTPServer(bot *bot.Bot, cfg *config.Config) (*HTTPServer, error) {
+func New(bot *bot.Bot, cfg *config.Config) (*HTTPServer, error) {
 	return &HTTPServer{
 		bot:    bot,
 		config: cfg,
 	}, nil
 }
 
-// newServer конфигурирует HTTP-сервер с маршрутами.
 func (s *HTTPServer) newServer() *http.Server {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/updates", s.handleUpdates)
@@ -49,7 +48,6 @@ func (s *HTTPServer) Run() {
 	}()
 }
 
-// Shutdown останавливает сервер грациозно.
 func (s *HTTPServer) Shutdown(ctx context.Context) error {
 	if s.server != nil {
 		err := s.server.Shutdown(ctx)
@@ -59,7 +57,6 @@ func (s *HTTPServer) Shutdown(ctx context.Context) error {
 	return nil
 }
 
-// handleUpdates обрабатывает POST-запросы с обновлениями ссылок.
 func (s *HTTPServer) handleUpdates(w http.ResponseWriter, r *http.Request) {
 	defer func(Body io.ReadCloser) {
 		err := Body.Close()
@@ -86,17 +83,15 @@ func (s *HTTPServer) handleUpdates(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Отправка сообщений во все чаты
 	var failures int
 	for _, chatID := range update.TgChatIds {
-		text := fmt.Sprintf("🔔 Обновление по ссылке %s: %s", update.URL, update.Description)
+		text := fmt.Sprintf("Обновление по ссылке %s:\n %s", update.URL, update.Description)
 		if err := s.bot.BotClient.SendMessage(chatID, text); err != nil {
 			slog.Error("Failed to send update", "chat", chatID, "error", err)
 			failures++
 		}
 	}
 
-	// Если ни одно сообщение не отправлено, можно сигнализировать об ошибке
 	if failures == len(update.TgChatIds) {
 		slog.Error("All sends failed for update", "url", update.URL)
 		http.Error(w, "failed to deliver updates", http.StatusInternalServerError)

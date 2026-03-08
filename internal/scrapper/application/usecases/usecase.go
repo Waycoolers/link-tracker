@@ -40,7 +40,6 @@ func (uc *UseCase) AddLink(_ context.Context, chatID int64, req domain.AddLinkRe
 }
 
 func (uc *UseCase) RemoveLink(_ context.Context, chatID int64, req domain.RemoveLinkRequest) (*domain.LinkResponse, error) {
-	// Перед удалением нужно получить данные ссылки, чтобы вернуть в ответе
 	links, err := uc.repo.GetLinks(chatID)
 	if err != nil {
 		return nil, err
@@ -55,7 +54,8 @@ func (uc *UseCase) RemoveLink(_ context.Context, chatID int64, req domain.Remove
 	if found == nil {
 		return nil, domain.ErrLinkNotFound
 	}
-	if err := uc.repo.RemoveLink(chatID, req.Link); err != nil {
+	err = uc.repo.RemoveLink(chatID, req.Link)
+	if err != nil {
 		return nil, err
 	}
 	return &domain.LinkResponse{
@@ -84,4 +84,13 @@ func (uc *UseCase) GetLinks(_ context.Context, chatID int64) (*domain.ListLinksR
 		})
 	}
 	return resp, nil
+}
+
+func (uc *UseCase) GetLinkUsers(_ context.Context, link *domain.TrackedLink) ([]int64, error) {
+	url := link.URL
+	chats := uc.repo.GetChatsByLink(url)
+	if len(chats) == 0 {
+		return nil, domain.ErrChatNotFound
+	}
+	return chats, nil
 }

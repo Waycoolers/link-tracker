@@ -51,6 +51,8 @@ func (h *Handler) HandleMessage(ctx context.Context, msg *domain.Message) {
 			h.scrapper.HandleUntrackLink(ctx, msg)
 		case state.AwaitingTags:
 			h.scrapper.HandleAwaitingTags(ctx, msg)
+		case state.AwaitingTagsForGetList:
+			h.scrapper.HandleAwaitingTagsForGetList(ctx, msg)
 		default:
 			h.base.ReplyUnknownMessage(ctx, msg)
 		}

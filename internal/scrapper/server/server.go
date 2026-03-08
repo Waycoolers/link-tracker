@@ -2,56 +2,59 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
-	"strings"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/config"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/handlers"
 )
 
-type Server struct {
-	httpServer *http.Server
-	handler    *handlers.Handler
+type HTTPServer struct {
+	config *config.Config
+	server *http.Server
+	h      *handlers.Handler
 }
 
-func New(cfg *config.Config, handler *handlers.Handler) *Server {
+func New(cfg *config.Config, h *handlers.Handler) *HTTPServer {
 	mux := http.NewServeMux()
-	mux.HandleFunc("/tg-chat/", func(w http.ResponseWriter, r *http.Request) {
-		handleChat(w, r, handler)
-	})
-	mux.HandleFunc("/links", handler.LinksHandler)
+	mux.HandleFunc("/tg-chat/", h.ChatHandler)
+	mux.HandleFunc("/links", h.LinksHandler)
 
-	return &Server{
-		httpServer: &http.Server{
-			Addr:    fmt.Sprintf(":%d", cfg.Scrapper.ServerPort),
-			Handler: mux,
-		},
-		handler: handler,
+	return &HTTPServer{
+		config: cfg,
+		h:      h,
 	}
 }
 
-func handleChat(w http.ResponseWriter, r *http.Request, h *handlers.Handler) {
-	path := strings.TrimPrefix(r.URL.Path, "/tg-chat/")
-	if path == "" {
-		handlers.SendError(w, http.StatusBadRequest, "Missing chat ID")
-		return
-	}
+func (s *HTTPServer) newServer() *http.Server {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/tg-chat/", s.h.ChatHandler)
+	mux.HandleFunc("/links", s.h.LinksHandler)
 
-	switch r.Method {
-	case http.MethodPost:
-		h.RegisterChat(w, r)
-	case http.MethodDelete:
-		h.DeleteChat(w, r)
-	default:
-		handlers.SendError(w, http.StatusMethodNotAllowed, "Method not allowed")
+	addr := fmt.Sprintf(":%d", s.config.Scrapper.ServerPort)
+	return &http.Server{
+		Addr:    addr,
+		Handler: mux,
 	}
 }
 
-func (s *Server) Start() error {
-	return s.httpServer.ListenAndServe()
+func (s *HTTPServer) Run() {
+	s.server = s.newServer()
+	go func() {
+		slog.Info("Starting scrapper server", "port", s.config.Scrapper.ServerPort)
+		if err := s.server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			slog.Error("Update server failed", "error", err)
+		}
+	}()
 }
 
-func (s *Server) Shutdown(ctx context.Context) error {
-	return s.httpServer.Shutdown(ctx)
+func (s *HTTPServer) Shutdown(ctx context.Context) error {
+	if s.server != nil {
+		err := s.server.Shutdown(ctx)
+		slog.Info("HTTP server stopped")
+		return err
+	}
+	return nil
 }

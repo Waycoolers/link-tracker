@@ -10,4 +10,5 @@ type Repo interface {
 	GetLinks(chatID int64) ([]*TrackedLink, error)
 	GetAllLinks() []*TrackedLink
 	UpdateLastUpdated(url string, t time.Time) error
+	GetChatsByLink(url string) []int64
 }

@@ -20,6 +20,8 @@ import (
 )
 
 func main() {
+	jsonHandler := slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelError})
+	slog.SetDefault(slog.New(jsonHandler))
 	cfg, err := config.Load()
 	if err != nil {
 		slog.Error("Failed to load config", "error", err)
@@ -28,35 +30,26 @@ func main() {
 
 	logger.Init(cfg.LogLevel)
 
-	// Инициализация зависимостей
-	repo := memory.NewRepo()
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	repo := memory.New()
 	ghClient := github.NewClient(cfg.Scrapper.HTTPTimeout)
 	soClient := stackoverflow.NewClient(cfg.Scrapper.HTTPTimeout)
 	svc := usecases.New(repo, ghClient, soClient)
-	handler := handlers.NewHandler(svc)
+	handler := handlers.New(svc)
 
-	// Запуск HTTP-сервера
 	srv := server.New(cfg, handler)
-	go func() {
-		slog.Info("Starting scrapper server", "port", cfg.Scrapper.ServerPort)
-		err = srv.Start()
-		if err != nil {
-			slog.Error("Scrapper failed", "error", err)
-		}
-	}()
+	srv.Run()
 
-	// Запуск планировщика
-	scheduler.Start(cfg, svc)
+	scheduler.Start(ctx, cfg, svc)
 
-	// Graceful shutdown
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
 	<-ctx.Done()
-
 	slog.Info("Shutting down scrapper...")
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if err := srv.Shutdown(shutdownCtx); err != nil {
+	err = srv.Shutdown(shutdownCtx)
+	if err != nil {
 		slog.Error("Scrapper shutdown error", "error", err)
 	}
 }

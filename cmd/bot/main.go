@@ -66,7 +66,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	s, err := server.NewHTTPServer(b, cfg)
+	s, err := server.New(b, cfg)
 	if err != nil {
 		slog.Error("Error creating HTTP server", "error", err)
 		os.Exit(1)

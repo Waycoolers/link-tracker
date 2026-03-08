@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"strings"
 
@@ -95,8 +96,20 @@ func (h *scrapperHandler) HandleAwaitingTags(ctx context.Context, msg *domain.Me
 	h.sm.ScrapperSM.SetStep(state.Empty)
 }
 
-func (h *scrapperHandler) Untrack(_ context.Context, msg *domain.Message) {
+func (h *scrapperHandler) Untrack(ctx context.Context, msg *domain.Message) {
 	chatID := msg.ChatID
+
+	links, err := h.uc.Scrapper.GetLinks(ctx, chatID)
+	if err != nil {
+		slog.Error("Error getting links", "chatID", chatID, "error", err)
+		h.reply(chatID, "Произошла ошибка.")
+		return
+	}
+	if len(links) == 0 {
+		h.reply(chatID, "Тебе нечего удалять. У тебя не добавлена ни одна ссылка.")
+		return
+	}
+
 	h.sm.ScrapperSM.SetStep(state.AwaitingUntrackLink)
 	h.reply(chatID, "Отправьте ссылку для удаления (или /cancel для отмены).")
 }
@@ -112,19 +125,37 @@ func (h *scrapperHandler) HandleUntrackLink(ctx context.Context, msg *domain.Mes
 
 	err := h.uc.Scrapper.UntrackLink(ctx, chatID, link)
 	if err != nil {
+		slog.Error("Error scrapping link", "error", err)
 		return
 	}
 	h.sm.ScrapperSM.SetStep(state.Empty)
+	h.reply(chatID, "Ссылка больше не отслеживается.")
 }
 
-// List Добавить теги
-func (h *scrapperHandler) List(ctx context.Context, msg *domain.Message) {
+func (h *scrapperHandler) List(_ context.Context, msg *domain.Message) {
 	chatID := msg.ChatID
+	h.sm.ScrapperSM.SetStep(state.AwaitingTagsForGetList)
+	h.reply(chatID, "Введи теги через запятую (или отправь «-» для пропуска).\nМожешь отправить /cancel")
+}
+
+func (h *scrapperHandler) HandleAwaitingTagsForGetList(ctx context.Context, msg *domain.Message) {
+	chatID := msg.ChatID
+	text := msg.Text
+
+	var tags []string
+	if text != "-" {
+		parts := strings.Split(text, ",")
+		for _, p := range parts {
+			if tag := strings.TrimSpace(p); tag != "" {
+				tags = append(tags, tag)
+			}
+		}
+	}
 
 	links, err := h.uc.Scrapper.GetLinks(ctx, chatID)
 	if err != nil {
-		slog.Error("Error scrapping links", "error", err)
-		h.reply(chatID, "Произошла ошибка")
+		slog.Error("Error getting links", "error", err)
+		h.reply(chatID, "Произошла ошибка.")
 		return
 	}
 
@@ -133,9 +164,45 @@ func (h *scrapperHandler) List(ctx context.Context, msg *domain.Message) {
 		return
 	}
 
-	text := "Твои отслеживаемые ссылки:\n"
-	for _, link := range links {
-		text += link.URL + "\n\n"
+	// Фильтруем ссылки
+	var filtered []domain.LinkResponse
+	if len(tags) == 0 {
+		filtered = links
+	} else {
+		for _, link := range links {
+			for _, tag := range tags {
+				if contains(link.Tags, tag) {
+					filtered = append(filtered, link)
+					break
+				}
+			}
+		}
 	}
-	h.reply(chatID, text)
+
+	if len(filtered) == 0 {
+		h.reply(chatID, "Нет ссылок, соответствующих указанным тегам.")
+		return
+	}
+
+	var builder strings.Builder
+	builder.WriteString("Твои отслеживаемые ссылки:\n")
+	for _, link := range filtered {
+		builder.WriteString(fmt.Sprintf("URL: %s\n", link.URL))
+		if len(link.Tags) > 0 {
+			builder.WriteString(fmt.Sprintf("Теги: %s\n", strings.Join(link.Tags, ", ")))
+		}
+		builder.WriteString("\n")
+	}
+
+	h.sm.ScrapperSM.SetStep(state.Empty)
+	h.reply(chatID, builder.String())
+}
+
+func contains(slice []string, item string) bool {
+	for _, s := range slice {
+		if s == item {
+			return true
+		}
+	}
+	return false
 }

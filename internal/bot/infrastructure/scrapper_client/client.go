@@ -18,7 +18,6 @@ type client struct {
 	httpClient *http.Client
 }
 
-// NewScrapperClient creates a new scrapper client.
 func NewScrapperClient(cfg *config.Config) (domain.ScrapperClient, error) {
 	url := cfg.Scrapper.Url
 	timeout := time.Duration(cfg.Scrapper.HTTPTimeout) * time.Second
@@ -30,43 +29,54 @@ func NewScrapperClient(cfg *config.Config) (domain.ScrapperClient, error) {
 	}, nil
 }
 
-// RegisterChat sends POST /tg-chat/{id}
 func (c *client) RegisterChat(chatID int64) error {
 	url := fmt.Sprintf("%s/tg-chat/%d", c.baseURL, chatID)
 	req, err := http.NewRequest(http.MethodPost, url, nil)
 	if err != nil {
+		slog.Error("Failed to create request", "chat", chatID, "error", err)
 		return fmt.Errorf("create request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
+		slog.Error("Failed to send request", "chat", chatID, "error", err)
 		return fmt.Errorf("do request: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func(Body io.ReadCloser) {
+		err = Body.Close()
+		if err != nil {
+			slog.Error("Failed to close response body", "error", err)
+		}
+	}(resp.Body)
 
 	return c.handleResponse(resp, http.StatusOK)
 }
 
-// DeleteChat sends DELETE /tg-chat/{id}
 func (c *client) DeleteChat(chatID int64) error {
 	url := fmt.Sprintf("%s/tg-chat/%d", c.baseURL, chatID)
 	req, err := http.NewRequest(http.MethodDelete, url, nil)
 	if err != nil {
+		slog.Error("Failed to create request", "chat", chatID, "error", err)
 		return fmt.Errorf("create request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
+		slog.Error("Failed to send request", "chat", chatID, "error", err)
 		return fmt.Errorf("do request: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func(Body io.ReadCloser) {
+		err = Body.Close()
+		if err != nil {
+			slog.Error("Failed to close response body", "error", err)
+		}
+	}(resp.Body)
 
 	return c.handleResponse(resp, http.StatusOK)
 }
 
-// AddLink sends POST /links
 func (c *client) AddLink(chatID int64, url string, tags, filters []string) error {
 	reqBody := struct {
 		Link    string
@@ -79,11 +89,13 @@ func (c *client) AddLink(chatID int64, url string, tags, filters []string) error
 	}
 	data, err := json.Marshal(reqBody)
 	if err != nil {
+		slog.Error("Failed to marshal request body", "error", err)
 		return fmt.Errorf("marshal request: %w", err)
 	}
 
 	req, err := http.NewRequest(http.MethodPost, c.baseURL+"/links", bytes.NewReader(data))
 	if err != nil {
+		slog.Error("Failed to create request", "chat", chatID, "error", err)
 		return fmt.Errorf("create request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
@@ -91,14 +103,19 @@ func (c *client) AddLink(chatID int64, url string, tags, filters []string) error
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
+		slog.Error("Failed to send request", "chat", chatID, "error", err)
 		return fmt.Errorf("do request: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func(Body io.ReadCloser) {
+		err = Body.Close()
+		if err != nil {
+			slog.Error("Failed to close response body", "error", err)
+		}
+	}(resp.Body)
 
 	return c.handleResponse(resp, http.StatusOK)
 }
 
-// RemoveLink sends DELETE /links
 func (c *client) RemoveLink(chatID int64, url string) error {
 	reqBody := struct {
 		Link string
@@ -107,11 +124,13 @@ func (c *client) RemoveLink(chatID int64, url string) error {
 	}
 	data, err := json.Marshal(reqBody)
 	if err != nil {
+		slog.Error("Failed to marshal request body", "error", err)
 		return fmt.Errorf("marshal request: %w", err)
 	}
 
 	req, err := http.NewRequest(http.MethodDelete, c.baseURL+"/links", bytes.NewReader(data))
 	if err != nil {
+		slog.Error("Failed to create request", "chat", chatID, "error", err)
 		return fmt.Errorf("create request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
@@ -119,23 +138,30 @@ func (c *client) RemoveLink(chatID int64, url string) error {
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
+		slog.Error("Failed to send request", "chat", chatID, "error", err)
 		return fmt.Errorf("do request: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func(Body io.ReadCloser) {
+		err = Body.Close()
+		if err != nil {
+			slog.Error("Failed to close response body", "error", err)
+		}
+	}(resp.Body)
 
 	return c.handleResponse(resp, http.StatusOK)
 }
 
-// GetLinks sends GET /links
 func (c *client) GetLinks(chatID int64) ([]domain.LinkResponse, error) {
 	req, err := http.NewRequest(http.MethodGet, c.baseURL+"/links", nil)
 	if err != nil {
+		slog.Error("Failed to create request", "chat", chatID, "error", err)
 		return nil, fmt.Errorf("create request: %w", err)
 	}
 	req.Header.Set("Tg-Chat-Id", fmt.Sprintf("%d", chatID))
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
+		slog.Error("Failed to send request", "chat", chatID, "error", err)
 		return nil, fmt.Errorf("do request: %w", err)
 	}
 	defer func(Body io.ReadCloser) {
@@ -146,6 +172,7 @@ func (c *client) GetLinks(chatID int64) ([]domain.LinkResponse, error) {
 	}(resp.Body)
 
 	if resp.StatusCode != http.StatusOK {
+		slog.Error("Failed to get links", "chat", chatID, "status", resp.Status)
 		return nil, c.parseError(resp)
 	}
 
@@ -154,12 +181,12 @@ func (c *client) GetLinks(chatID int64) ([]domain.LinkResponse, error) {
 		Size  int32
 	}
 	if err = json.NewDecoder(resp.Body).Decode(&listResp); err != nil {
+		slog.Error("Failed to decode response body", "error", err)
 		return nil, fmt.Errorf("decode response: %w", err)
 	}
 	return listResp.Links, nil
 }
 
-// handleResponse checks status code and parses error if needed.
 func (c *client) handleResponse(resp *http.Response, expectedStatus int) error {
 	if resp.StatusCode == expectedStatus {
 		return nil
@@ -167,13 +194,13 @@ func (c *client) handleResponse(resp *http.Response, expectedStatus int) error {
 	return c.parseError(resp)
 }
 
-// parseError reads error response from scrapper.
 func (c *client) parseError(resp *http.Response) error {
 	var apiErr struct {
 		Description string
 		Code        string
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&apiErr); err == nil && apiErr.Description != "" {
+		slog.Error(apiErr.Description)
 		return fmt.Errorf("scrapper error (status %d): %s", resp.StatusCode, apiErr.Description)
 	}
 	return fmt.Errorf("scrapper returned status %d", resp.StatusCode)
