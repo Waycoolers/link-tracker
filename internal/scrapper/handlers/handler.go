@@ -22,7 +22,7 @@ func sendJSON(w http.ResponseWriter, status int, v any) {
 	w.WriteHeader(status)
 	err := json.NewEncoder(w).Encode(v)
 	if err != nil {
-		slog.Error("Error sending JSON", err)
+		slog.Error("Error sending JSON", "error", err)
 		http.Error(w, `{"description":"Internal error"}`, http.StatusInternalServerError)
 	}
 }
