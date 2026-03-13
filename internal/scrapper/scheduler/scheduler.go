@@ -34,7 +34,7 @@ func checkAllLinks(ctx context.Context, uc *usecases.UseCase, botURL string) {
 		slog.Info("Scheduler stopped", "reason", ctx.Err())
 		return
 	default:
-		links := uc.GetAllLinks()
+		links := uc.GetAllLinks(ctx)
 		for _, link := range links {
 			updated, newTime, err := uc.CheckLink(ctx, link)
 			if err != nil {
@@ -42,7 +42,7 @@ func checkAllLinks(ctx context.Context, uc *usecases.UseCase, botURL string) {
 				continue
 			}
 			if updated {
-				err = uc.UpdateLastUpdated(link.URL, newTime)
+				err = uc.UpdateLastUpdated(ctx, link.URL, newTime)
 				if err != nil {
 					slog.Error("Failed to update last updated", "url", link.URL, "error", err)
 					continue

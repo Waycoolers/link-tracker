@@ -1,6 +1,7 @@
 package memory
 
 import (
+	"context"
 	"sync"
 	"time"
 
@@ -23,7 +24,7 @@ func New() domain.Repo {
 	}
 }
 
-func (r *Repo) CreateChat(id int64) error {
+func (r *Repo) CreateChat(_ context.Context, id int64) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -35,7 +36,7 @@ func (r *Repo) CreateChat(id int64) error {
 	return nil
 }
 
-func (r *Repo) DeleteChat(id int64) error {
+func (r *Repo) DeleteChat(_ context.Context, id int64) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -46,7 +47,7 @@ func (r *Repo) DeleteChat(id int64) error {
 	return nil
 }
 
-func (r *Repo) AddLink(chatID int64, url string, tags, filters []string) (*domain.TrackedLink, error) {
+func (r *Repo) AddLink(_ context.Context, chatID int64, url string, tags, filters []string) (*domain.TrackedLink, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -68,7 +69,7 @@ func (r *Repo) AddLink(chatID int64, url string, tags, filters []string) (*domai
 	return link, nil
 }
 
-func (r *Repo) RemoveLink(chatID int64, url string) error {
+func (r *Repo) RemoveLink(_ context.Context, chatID int64, url string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -84,7 +85,7 @@ func (r *Repo) RemoveLink(chatID int64, url string) error {
 	return nil
 }
 
-func (r *Repo) GetLinks(chatID int64) ([]*domain.TrackedLink, error) {
+func (r *Repo) GetLinks(_ context.Context, chatID int64) ([]*domain.TrackedLink, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 
@@ -99,7 +100,7 @@ func (r *Repo) GetLinks(chatID int64) ([]*domain.TrackedLink, error) {
 	return links, nil
 }
 
-func (r *Repo) GetAllLinks() []*domain.TrackedLink {
+func (r *Repo) GetAllLinks(_ context.Context) []*domain.TrackedLink {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 
@@ -112,7 +113,7 @@ func (r *Repo) GetAllLinks() []*domain.TrackedLink {
 	return all
 }
 
-func (r *Repo) UpdateLastUpdated(url string, t time.Time) error {
+func (r *Repo) UpdateLastUpdated(_ context.Context, url string, t time.Time) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -125,7 +126,25 @@ func (r *Repo) UpdateLastUpdated(url string, t time.Time) error {
 	return domain.ErrLinkNotFound
 }
 
-func (r *Repo) GetChatsByLink(url string) []int64 {
+//func (r *Repo) UpdateLastUpdated(_ context.Context, url string, t time.Time) error {
+//	r.mu.Lock()
+//	defer r.mu.Unlock()
+//
+//	updated := false
+//	for _, chat := range r.chats {
+//		if link, ok := chat.Links[url]; ok {
+//			link.LastUpdated = t
+//			updated = true
+//		}
+//	}
+//
+//	if !updated {
+//		return domain.ErrLinkNotFound
+//	}
+//	return nil
+//}
+
+func (r *Repo) GetChatsByLink(_ context.Context, url string) []int64 {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 

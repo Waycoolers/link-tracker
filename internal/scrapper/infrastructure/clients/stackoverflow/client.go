@@ -10,13 +10,15 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/domain"
 )
 
 type Client struct {
 	httpClient *http.Client
 }
 
-func NewClient(timeout time.Duration) *Client {
+func NewClient(timeout time.Duration) domain.ServiceClient {
 	return &Client{
 		httpClient: &http.Client{Timeout: timeout},
 	}

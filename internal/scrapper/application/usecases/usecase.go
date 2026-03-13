@@ -4,43 +4,41 @@ import (
 	"context"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/domain"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/infrastructure/clients/github"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/infrastructure/clients/stackoverflow"
 )
 
 type UseCase struct {
 	repo domain.Repo
-	gh   *github.Client
-	so   *stackoverflow.Client
+	gh   domain.ServiceClient
+	so   domain.ServiceClient
 }
 
-func New(repo domain.Repo, gh *github.Client, so *stackoverflow.Client) *UseCase {
+func New(repo domain.Repo, gh domain.ServiceClient, so domain.ServiceClient) *UseCase {
 	return &UseCase{repo: repo, gh: gh, so: so}
 }
 
-func (uc *UseCase) RegisterChat(_ context.Context, chatID int64) error {
-	return uc.repo.CreateChat(chatID)
+func (uc *UseCase) RegisterChat(ctx context.Context, chatID int64) error {
+	return uc.repo.CreateChat(ctx, chatID)
 }
 
-func (uc *UseCase) DeleteChat(_ context.Context, chatID int64) error {
-	return uc.repo.DeleteChat(chatID)
+func (uc *UseCase) DeleteChat(ctx context.Context, chatID int64) error {
+	return uc.repo.DeleteChat(ctx, chatID)
 }
 
-func (uc *UseCase) AddLink(_ context.Context, chatID int64, req domain.AddLinkRequest) (*domain.LinkResponse, error) {
-	link, err := uc.repo.AddLink(chatID, req.Link, req.Tags, req.Filters)
+func (uc *UseCase) AddLink(ctx context.Context, chatID int64, req domain.AddLinkRequest) (*domain.LinkResponse, error) {
+	link, err := uc.repo.AddLink(ctx, chatID, req.Link, req.Tags, req.Filters)
 	if err != nil {
 		return nil, err
 	}
 	return &domain.LinkResponse{
-		ID:      0, // можно генерировать ID, но пока можно 0
+		ID:      0,
 		URL:     link.URL,
 		Tags:    link.Tags,
 		Filters: link.Filters,
 	}, nil
 }
 
-func (uc *UseCase) RemoveLink(_ context.Context, chatID int64, req domain.RemoveLinkRequest) (*domain.LinkResponse, error) {
-	links, err := uc.repo.GetLinks(chatID)
+func (uc *UseCase) RemoveLink(ctx context.Context, chatID int64, req domain.RemoveLinkRequest) (*domain.LinkResponse, error) {
+	links, err := uc.repo.GetLinks(ctx, chatID)
 	if err != nil {
 		return nil, err
 	}
@@ -54,7 +52,7 @@ func (uc *UseCase) RemoveLink(_ context.Context, chatID int64, req domain.Remove
 	if found == nil {
 		return nil, domain.ErrLinkNotFound
 	}
-	err = uc.repo.RemoveLink(chatID, req.Link)
+	err = uc.repo.RemoveLink(ctx, chatID, req.Link)
 	if err != nil {
 		return nil, err
 	}
@@ -66,8 +64,8 @@ func (uc *UseCase) RemoveLink(_ context.Context, chatID int64, req domain.Remove
 	}, nil
 }
 
-func (uc *UseCase) GetLinks(_ context.Context, chatID int64) (*domain.ListLinksResponse, error) {
-	links, err := uc.repo.GetLinks(chatID)
+func (uc *UseCase) GetLinks(ctx context.Context, chatID int64) (*domain.ListLinksResponse, error) {
+	links, err := uc.repo.GetLinks(ctx, chatID)
 	if err != nil {
 		return nil, err
 	}
@@ -86,9 +84,9 @@ func (uc *UseCase) GetLinks(_ context.Context, chatID int64) (*domain.ListLinksR
 	return resp, nil
 }
 
-func (uc *UseCase) GetLinkUsers(_ context.Context, link *domain.TrackedLink) ([]int64, error) {
+func (uc *UseCase) GetLinkUsers(ctx context.Context, link *domain.TrackedLink) ([]int64, error) {
 	url := link.URL
-	chats := uc.repo.GetChatsByLink(url)
+	chats := uc.repo.GetChatsByLink(ctx, url)
 	if len(chats) == 0 {
 		return nil, domain.ErrChatNotFound
 	}

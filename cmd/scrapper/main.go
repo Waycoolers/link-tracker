@@ -36,13 +36,13 @@ func main() {
 	repo := memory.New()
 	ghClient := github.NewClient(cfg.Scrapper.HTTPTimeout)
 	soClient := stackoverflow.NewClient(cfg.Scrapper.HTTPTimeout)
-	svc := usecases.New(repo, ghClient, soClient)
-	handler := handlers.New(svc)
+	uc := usecases.New(repo, ghClient, soClient)
+	handler := handlers.New(uc)
 
 	srv := server.New(cfg, handler)
 	srv.Run()
 
-	scheduler.Start(ctx, cfg, svc)
+	scheduler.Start(ctx, cfg, uc)
 
 	<-ctx.Done()
 	slog.Info("Shutting down scrapper...")

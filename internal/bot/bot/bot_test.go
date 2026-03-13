@@ -12,14 +12,17 @@ import (
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/bot/bot"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/bot/bot/commands"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/bot/bot/handlers"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/bot/bot/state"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/bot/domain"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/bot/infrastructure/memory"
 )
 
 type testFixture struct {
-	router *bot.Router
-	client domain.BotClient
-	ctx    context.Context
+	router         *bot.Router
+	botClient      domain.BotClient
+	scrapperClient domain.ScrapperClient
+	stateMachine   *state.Machine
+	ctx            context.Context
 }
 type mockBotClient struct {
 	messages []string
@@ -48,26 +51,39 @@ func TestMain(m *testing.M) {
 }
 
 type mockScrapperClient struct {
+	links []domain.LinkResponse
 }
 
-func (s *mockScrapperClient) RegisterChat(chatID int64) error {
+func (s *mockScrapperClient) RegisterChat(_ int64) error {
 	return nil
 }
 
-func (s *mockScrapperClient) DeleteChat(chatID int64) error {
+func (s *mockScrapperClient) DeleteChat(_ int64) error {
 	return nil
 }
 
-func (s *mockScrapperClient) AddLink(chatID int64, url string, tags, filters []string) error {
+func (s *mockScrapperClient) AddLink(_ int64, url string, tags, _ []string) error {
+	link := domain.LinkResponse{
+		URL:  url,
+		Tags: tags,
+	}
+	s.links = append(s.links, link)
 	return nil
 }
 
-func (s *mockScrapperClient) RemoveLink(chatID int64, url string) error {
+func (s *mockScrapperClient) RemoveLink(_ int64, _ string) error {
 	return nil
 }
 
-func (s *mockScrapperClient) GetLinks(chatID int64) ([]domain.LinkResponse, error) {
-	return nil, nil
+func (s *mockScrapperClient) GetLinks(_ int64) ([]domain.LinkResponse, error) {
+	links := make([]domain.LinkResponse, len(s.links))
+	for i, link := range s.links {
+		links[i] = domain.LinkResponse{
+			URL:  link.URL,
+			Tags: link.Tags,
+		}
+	}
+	return links, nil
 }
 
 func prepare(t *testing.T) *testFixture {
@@ -94,7 +110,9 @@ func prepare(t *testing.T) *testFixture {
 
 	ctx := context.Background()
 
-	return &testFixture{router: router, client: botClient, ctx: ctx}
+	sm := state.New()
+
+	return &testFixture{router: router, botClient: botClient, scrapperClient: scrapperClient, stateMachine: sm, ctx: ctx}
 }
 
 func TestBot_UnknownCommand(t *testing.T) {
@@ -163,7 +181,7 @@ func TestBot_UnknownCommand(t *testing.T) {
 			fixture.router.HandleUpdate(fixture.ctx, tc.update)
 
 			expected := "Я тебя не понимаю. Воспользуйся /help, чтобы посмотреть список доступных команд."
-			message := fixture.client.(*mockBotClient).messages[0]
+			message := fixture.botClient.(*mockBotClient).messages[0]
 			if message != expected {
 				t.Errorf("expected: %s\ngot: %s", expected, message)
 			}
@@ -190,7 +208,7 @@ func TestBot_HelpCommand(t *testing.T) {
 		fixture.router.HandleUpdate(fixture.ctx, update)
 	}
 
-	messages := fixture.client.(*mockBotClient).messages
+	messages := fixture.botClient.(*mockBotClient).messages
 	botCommands := commands.Commands
 	if len(messages) != len(updates) {
 		t.Errorf("expected %d messages, got %d", len(updates), len(messages))
@@ -270,7 +288,7 @@ func TestBot_StartCommand_NewUser(t *testing.T) {
 			fixture.router.HandleUpdate(fixture.ctx, tc.update)
 
 			expected := "Добро пожаловать в бота! Используй /help для списка команд."
-			message := fixture.client.(*mockBotClient).messages[0]
+			message := fixture.botClient.(*mockBotClient).messages[0]
 			if message != expected {
 				t.Errorf("expected: %s\ngot: %s", expected, message)
 			}
@@ -347,7 +365,7 @@ func TestBot_StartCommand_ExistingUser(t *testing.T) {
 			fixture.router.HandleUpdate(fixture.ctx, tc.update)
 
 			expected := "С возвращением, " + name + "!"
-			message := fixture.client.(*mockBotClient).messages[1]
+			message := fixture.botClient.(*mockBotClient).messages[1]
 			if message != expected {
 				t.Errorf("expected: %s\ngot: %s", expected, message)
 			}
