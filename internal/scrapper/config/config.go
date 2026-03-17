@@ -10,14 +10,15 @@ import (
 )
 
 type Config struct {
-	Scrapper ScrapperConfig
-	LogLevel string
+	Scrapper        ScrapperConfig
+	LogLevel        string
+	ShutdownTimeout time.Duration
 }
 
 type ScrapperConfig struct {
 	ServerPort    int
 	BotURL        string
-	CheckInterval time.Duration
+	CheckInterval int
 	HTTPTimeout   time.Duration
 }
 
@@ -53,28 +54,43 @@ func Load() (*Config, error) {
 		slog.Warn("not found LOG_LEVEL")
 	}
 
+	shutdownTimeout := os.Getenv("SHUTDOWN_TIMEOUT")
+	if shutdownTimeout == "" {
+		shutdownTimeout = "5"
+		slog.Warn("not found SHUTDOWN_TIMEOUT")
+	}
+
 	intServerPort, err := strconv.Atoi(serverPort)
 	if err != nil {
+		slog.Error("failed to convert SCRAPPER_PORT to int")
 		return nil, err
 	}
 	intCheckInterval, err := strconv.Atoi(checkInterval)
 	if err != nil {
+		slog.Error("failed to convert CHECK_INTERVAL to int")
 		return nil, err
 	}
 	intHTTPTimeout, err := strconv.Atoi(httpTimeout)
 	if err != nil {
+		slog.Error("failed to convert HTTP_TIMEOUT to int")
+		return nil, err
+	}
+	intShutdownTimeout, err := strconv.Atoi(shutdownTimeout)
+	if err != nil {
+		slog.Error("failed to convert SHUTDOWN_TIMEOUT to int")
 		return nil, err
 	}
 
 	scrapper := ScrapperConfig{
 		ServerPort:    intServerPort,
 		BotURL:        botURL,
-		CheckInterval: time.Duration(intCheckInterval) * time.Second,
+		CheckInterval: intCheckInterval,
 		HTTPTimeout:   time.Duration(intHTTPTimeout) * time.Second,
 	}
 
 	return &Config{
-		Scrapper: scrapper,
-		LogLevel: logLevel,
+		Scrapper:        scrapper,
+		LogLevel:        logLevel,
+		ShutdownTimeout: time.Duration(intShutdownTimeout) * time.Second,
 	}, nil
 }

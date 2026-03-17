@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 
@@ -16,7 +17,8 @@ import (
 func Start(ctx context.Context, cfg *config.Config, uc *usecases.UseCase) {
 	c := cron.New()
 
-	_, err := c.AddFunc("@every 30s", func() {
+	checkInterval := cfg.Scrapper.CheckInterval
+	_, err := c.AddFunc(fmt.Sprintf("@every %ds", checkInterval), func() {
 		checkAllLinks(ctx, uc, cfg.Scrapper.BotURL)
 	})
 	if err != nil {
@@ -25,7 +27,7 @@ func Start(ctx context.Context, cfg *config.Config, uc *usecases.UseCase) {
 	}
 
 	c.Start()
-	slog.Info("Cron scheduler started", "schedule", "every 30 seconds")
+	slog.Info("Cron scheduler started", "schedule", fmt.Sprintf("every %d seconds", checkInterval))
 }
 
 func checkAllLinks(ctx context.Context, uc *usecases.UseCase, botURL string) {

@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"log/slog"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/bot/application/bot_usecases"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/bot/bot/commands"
@@ -38,12 +39,14 @@ func (h *Handler) HandleMessage(ctx context.Context, msg *domain.Message) {
 	allCommands := commands.Commands
 	for _, cmd := range allCommands {
 		if text == "/"+cmd.Command {
+			slog.Info("Command detected, resetting state", "command", cmd.Command)
 			h.sm.ScrapperSM.SetStep(state.Empty)
 		}
 	}
 
 	step := h.sm.ScrapperSM.GetStep()
 	if step != state.Empty {
+		slog.Info("Processing step", "step", step)
 		switch step {
 		case state.AwaitingTrackLink:
 			h.scrapper.HandleTrackLink(ctx, msg)
@@ -54,9 +57,11 @@ func (h *Handler) HandleMessage(ctx context.Context, msg *domain.Message) {
 		case state.AwaitingTagsForGetList:
 			h.scrapper.HandleAwaitingTagsForGetList(ctx, msg)
 		default:
+			slog.Info("Unknown step", "step", step)
 			h.base.ReplyUnknownMessage(ctx, msg)
 		}
 	} else {
+		slog.Info("Processing command", "command", text)
 		switch msg.Text {
 		case "/start":
 			h.base.Start(ctx, msg)
@@ -71,6 +76,7 @@ func (h *Handler) HandleMessage(ctx context.Context, msg *domain.Message) {
 		case "/cancel":
 			h.cancel(ctx, msg)
 		default:
+			slog.Info("Unknown command", "command", text)
 			h.base.ReplyUnknownMessage(ctx, msg)
 		}
 	}

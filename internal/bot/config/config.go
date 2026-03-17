@@ -5,14 +5,16 @@ import (
 	"log/slog"
 	"os"
 	"strconv"
+	"time"
 
 	"github.com/joho/godotenv"
 )
 
 type Config struct {
-	Bot      BotConfig
-	Scrapper ScrapperConfig
-	LogLevel string
+	Bot             BotConfig
+	Scrapper        ScrapperConfig
+	LogLevel        string
+	ShutdownTimeout time.Duration
 }
 
 type BotConfig struct {
@@ -33,6 +35,16 @@ func Load() (*Config, error) {
 	if logLevel == "" {
 		slog.Warn("not found LOG_LEVEL")
 	}
+	shutdownTimeout := os.Getenv("SHUTDOWN_TIMEOUT")
+	if shutdownTimeout == "" {
+		shutdownTimeout = "5"
+		slog.Warn("not found SHUTDOWN_TIMEOUT")
+	}
+	intShutdownTimeout, err := strconv.Atoi(shutdownTimeout)
+	if err != nil {
+		slog.Error("failed to convert SHUTDOWN_TIMEOUT to int", "error", err)
+		return nil, err
+	}
 
 	bot, err := loadBotConfig()
 	if err != nil {
@@ -44,7 +56,12 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 
-	return &Config{Bot: *bot, Scrapper: *scrapper, LogLevel: logLevel}, nil
+	return &Config{
+		Bot:             *bot,
+		Scrapper:        *scrapper,
+		LogLevel:        logLevel,
+		ShutdownTimeout: time.Duration(intShutdownTimeout) * time.Second,
+	}, nil
 }
 
 func loadBotConfig() (*BotConfig, error) {
