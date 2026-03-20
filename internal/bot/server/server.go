@@ -58,6 +58,7 @@ func (s *HTTPServer) Shutdown(ctx context.Context) error {
 }
 
 func (s *HTTPServer) handleUpdates(w http.ResponseWriter, r *http.Request) {
+	slog.Info("Handling update", "method", r.Method, "path", r.URL.Path)
 	defer func(Body io.ReadCloser) {
 		err := Body.Close()
 		if err != nil {

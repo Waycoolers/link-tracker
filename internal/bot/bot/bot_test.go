@@ -51,11 +51,16 @@ func TestMain(m *testing.M) {
 }
 
 type mockScrapperClient struct {
+	chats []int64
 	links []domain.LinkResponse
 }
 
-func (s *mockScrapperClient) RegisterChat(_ int64) error {
-	return nil
+func (s *mockScrapperClient) RegisterChat(chatID int64) error {
+	if len(s.chats) == 0 {
+		s.chats = append(s.chats, chatID)
+		return nil
+	}
+	return domain.ErrChatAlreadyExists
 }
 
 func (s *mockScrapperClient) DeleteChat(_ int64) error {

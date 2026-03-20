@@ -5,15 +5,27 @@ import (
 	"time"
 )
 
-type Repo interface {
-	CreateChat(ctx context.Context, id int64) error
-	DeleteChat(ctx context.Context, id int64) error
+type ChatRepo interface {
+	CreateChat(ctx context.Context, chatID int64) error
+	DeleteChat(ctx context.Context, chatID int64) error
+	GetChatID(ctx context.Context, chatID int64) (int64, error)
+	UpdateChat(ctx context.Context, newID int64, chatID int64, createdAt time.Time) error
+}
+
+type LinkRepo interface {
 	AddLink(ctx context.Context, chatID int64, url string, tags, filters []string) (*TrackedLink, error)
 	RemoveLink(ctx context.Context, chatID int64, url string) error
 	GetLinks(ctx context.Context, chatID int64) ([]*TrackedLink, error)
-	GetAllLinks(ctx context.Context) []*TrackedLink
+	GetAllLinks(ctx context.Context) ([]*TrackedLink, error)
 	UpdateLastUpdated(ctx context.Context, url string, t time.Time) error
-	GetChatsByLink(ctx context.Context, url string) []int64
+	GetChatsByLink(ctx context.Context, url string) ([]int64, error)
+}
+
+type TagRepo interface {
+	AddTag(ctx context.Context, subscriptionID int64, tag string) error
+	RemoveTag(ctx context.Context, subscriptionID int64, tag string) error
+	GetTags(ctx context.Context, subscriptionID int64) ([]string, error)
+	ReplaceTags(ctx context.Context, subscriptionID int64, tags []string) error
 }
 
 type ServiceClient interface {

@@ -10,9 +10,11 @@ import (
 )
 
 type Config struct {
-	Scrapper        ScrapperConfig
+	Scrapper        *ScrapperConfig
+	DB              *DatabaseConfig
 	LogLevel        string
 	ShutdownTimeout time.Duration
+	Tokens          *Tokens
 }
 
 type ScrapperConfig struct {
@@ -22,9 +24,65 @@ type ScrapperConfig struct {
 	HTTPTimeout   time.Duration
 }
 
+type DatabaseConfig struct {
+	Host       string
+	Port       string
+	User       string
+	Password   string
+	Name       string
+	AccessType string
+}
+
+type Tokens struct {
+	GHToken string
+	SOToken string
+}
+
 func Load() (*Config, error) {
 	_ = godotenv.Load()
 
+	logLevel := os.Getenv("LOG_LEVEL")
+	if logLevel == "" {
+		slog.Warn("not found LOG_LEVEL")
+	}
+
+	shutdownTimeout := os.Getenv("SHUTDOWN_TIMEOUT")
+	if shutdownTimeout == "" {
+		shutdownTimeout = "5"
+		slog.Warn("not found SHUTDOWN_TIMEOUT")
+	}
+
+	intShutdownTimeout, err := strconv.Atoi(shutdownTimeout)
+	if err != nil {
+		slog.Error("failed to convert SHUTDOWN_TIMEOUT to int")
+		return nil, err
+	}
+
+	scrapper, err := loadScrapperConfig()
+	if err != nil {
+		return nil, err
+	}
+
+	dbConfig, err := loadDatabaseConfig()
+	if err != nil {
+		return nil, err
+	}
+
+	tokens, err := loadTokens()
+	if err != nil {
+		return nil, err
+	}
+
+	return &Config{
+		Scrapper:        scrapper,
+		DB:              dbConfig,
+		LogLevel:        logLevel,
+		ShutdownTimeout: time.Duration(intShutdownTimeout) * time.Second,
+		Tokens:          tokens,
+	}, nil
+}
+
+func loadScrapperConfig() (*ScrapperConfig, error) {
 	serverPort := os.Getenv("SCRAPPER_PORT")
 	if serverPort == "" {
 		serverPort = "8080"
@@ -49,17 +107,6 @@ func Load() (*Config, error) {
 		slog.Warn("not found HTTP_TIMEOUT")
 	}
 
-	logLevel := os.Getenv("LOG_LEVEL")
-	if logLevel == "" {
-		slog.Warn("not found LOG_LEVEL")
-	}
-
-	shutdownTimeout := os.Getenv("SHUTDOWN_TIMEOUT")
-	if shutdownTimeout == "" {
-		shutdownTimeout = "5"
-		slog.Warn("not found SHUTDOWN_TIMEOUT")
-	}
-
 	intServerPort, err := strconv.Atoi(serverPort)
 	if err != nil {
 		slog.Error("failed to convert SCRAPPER_PORT to int")
@@ -75,22 +122,70 @@ func Load() (*Config, error) {
 		slog.Error("failed to convert HTTP_TIMEOUT to int")
 		return nil, err
 	}
-	intShutdownTimeout, err := strconv.Atoi(shutdownTimeout)
-	if err != nil {
-		slog.Error("failed to convert SHUTDOWN_TIMEOUT to int")
-		return nil, err
-	}
 
-	scrapper := ScrapperConfig{
+	return &ScrapperConfig{
 		ServerPort:    intServerPort,
 		BotURL:        botURL,
 		CheckInterval: intCheckInterval,
 		HTTPTimeout:   time.Duration(intHTTPTimeout) * time.Second,
+	}, nil
+}
+
+func loadDatabaseConfig() (*DatabaseConfig, error) {
+	host := os.Getenv("DB_HOST")
+	if host == "" {
+		host = "localhost"
+		slog.Warn("not found DB_HOST")
+	}
+	port := os.Getenv("DB_PORT")
+	if port == "" {
+		port = "5432"
+		slog.Warn("not found DB_PORT")
+	}
+	user := os.Getenv("DB_USER")
+	if user == "" {
+		user = "postgres"
+		slog.Warn("not found DB_USER")
+	}
+	password := os.Getenv("DB_PASSWORD")
+	if password == "" {
+		password = "postgres"
+		slog.Warn("not found DB_PASSWORD")
+	}
+	name := os.Getenv("DB_NAME")
+	if name == "" {
+		name = "link_tracker"
+		slog.Warn("not found DB_NAME")
 	}
 
-	return &Config{
-		Scrapper:        scrapper,
-		LogLevel:        logLevel,
-		ShutdownTimeout: time.Duration(intShutdownTimeout) * time.Second,
+	accessType := os.Getenv("ACCESS_TYPE")
+	if accessType == "" {
+		accessType = "SQL"
+		slog.Warn("not found ACCESS_TYPE")
+	}
+
+	return &DatabaseConfig{
+		Host:       host,
+		Port:       port,
+		User:       user,
+		Password:   password,
+		Name:       name,
+		AccessType: accessType,
+	}, nil
+}
+
+func loadTokens() (*Tokens, error) {
+	gh := os.Getenv("GH_TOKEN")
+	if gh == "" {
+		slog.Warn("not found GH_TOKEN")
+	}
+	so := os.Getenv("SO_TOKEN")
+	if so == "" {
+		slog.Warn("not found SO_TOKEN")
+	}
+
+	return &Tokens{
+		GHToken: gh,
+		SOToken: so,
 	}, nil
 }

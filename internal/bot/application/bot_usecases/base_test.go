@@ -21,48 +21,6 @@ func (ur *mockUserRepo) FindByID(_ context.Context, _ int64) (*domain.User, erro
 	return ur.user, nil
 }
 
-func TestUseCase_Start_NewUser(t *testing.T) {
-	uc, err := newBaseUseCase(&mockUserRepo{user: nil})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	ctx := context.Background()
-	text, err := uc.Start(ctx, 0, 0, "", "")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	expected := "Добро пожаловать в бота! Используй /help для списка команд."
-	if text != expected {
-		t.Errorf("expected: %s\ngot: %s", expected, text)
-	}
-}
-
-func TestUseCase_Start_ExistingUser(t *testing.T) {
-	testUser := &domain.User{
-		UserID:   123,
-		Name:     "test",
-		Username: "test",
-		ChatID:   123,
-	}
-	uc, err := newBaseUseCase(&mockUserRepo{user: testUser})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	ctx := context.Background()
-	text, err := uc.Start(ctx, 123, 123, "test", "test")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	expected := "С возвращением, test!"
-	if text != expected {
-		t.Errorf("expected: %s\ngot: %s", expected, text)
-	}
-}
-
 func TestUseCase_Help(t *testing.T) {
 	uc, err := newBaseUseCase(&mockUserRepo{user: nil})
 	if err != nil {

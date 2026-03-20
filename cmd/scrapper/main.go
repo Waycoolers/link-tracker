@@ -13,13 +13,13 @@ import (
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/handlers"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/infrastructure/clients/github"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/infrastructure/clients/stackoverflow"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/infrastructure/memory"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/infrastructure/db"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/scheduler"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/server"
 )
 
 func main() {
-	jsonHandler := slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelError})
+	jsonHandler := slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo})
 	slog.SetDefault(slog.New(jsonHandler))
 	cfg, err := config.Load()
 	if err != nil {
@@ -32,10 +32,20 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	repo := memory.New()
-	ghClient := github.NewClient(cfg.Scrapper.HTTPTimeout)
-	soClient := stackoverflow.NewClient(cfg.Scrapper.HTTPTimeout)
-	uc := usecases.New(repo, ghClient, soClient)
+	database, err := db.New(ctx, cfg.DB)
+	if err != nil {
+		slog.Error("Failed to create database", "error", err)
+		os.Exit(1)
+	}
+	err = db.Migrate(cfg.DB)
+	if err != nil {
+		slog.Error("Failed to migrate database", "error", err)
+		os.Exit(1)
+	}
+
+	ghClient := github.NewClient(cfg.Tokens.GHToken, cfg.Scrapper.HTTPTimeout)
+	soClient := stackoverflow.NewClient(cfg.Tokens.SOToken, cfg.Scrapper.HTTPTimeout)
+	uc := usecases.New(database.Repos.ChatRepo, database.Repos.LinkRepo, ghClient, soClient)
 	handler := handlers.New(uc)
 
 	srv := server.New(cfg, handler)
@@ -44,6 +54,7 @@ func main() {
 	scheduler.Start(ctx, cfg, uc)
 
 	<-ctx.Done()
+	db.Close(database.Pool)
 	slog.Info("Shutting down scrapper...")
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
 	defer cancel()

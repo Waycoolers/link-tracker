@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -125,7 +126,11 @@ func (h *scrapperHandler) HandleUntrackLink(ctx context.Context, msg *domain.Mes
 
 	err := h.uc.Scrapper.UntrackLink(ctx, chatID, link)
 	if err != nil {
-		slog.Error("Error scrapping link", "error", err)
+		if errors.Is(err, domain.ErrLinkNotFound) {
+			h.reply(chatID, "Ссылка не найдена.")
+		} else {
+			slog.Error("Error scrapping link", "error", err)
+		}
 		return
 	}
 	h.sm.ScrapperSM.SetStep(state.Empty)

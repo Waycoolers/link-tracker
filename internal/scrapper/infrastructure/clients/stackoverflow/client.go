@@ -16,11 +16,13 @@ import (
 
 type Client struct {
 	httpClient *http.Client
+	token      string
 }
 
-func NewClient(timeout time.Duration) domain.ServiceClient {
+func NewClient(token string, timeout time.Duration) domain.ServiceClient {
 	return &Client{
 		httpClient: &http.Client{Timeout: timeout},
+		token:      token,
 	}
 }
 
@@ -42,6 +44,10 @@ func (c *Client) FetchLastUpdated(ctx context.Context, questionURL string) (time
 	if err != nil {
 		slog.Error("FetchLastUpdated http.NewRequestWithContext", "error", err)
 		return time.Time{}, err
+	}
+
+	if c.token != "" {
+		req.Header.Add("Authorization", "token "+c.token)
 	}
 
 	resp, err := c.httpClient.Do(req)

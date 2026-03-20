@@ -36,7 +36,11 @@ func checkAllLinks(ctx context.Context, uc *usecases.UseCase, botURL string) {
 		slog.Info("Scheduler stopped", "reason", ctx.Err())
 		return
 	default:
-		links := uc.GetAllLinks(ctx)
+		links, err := uc.GetAllLinks(ctx)
+		if err != nil {
+			slog.Error("Failed to get all links", "error", err)
+			return
+		}
 		for _, link := range links {
 			updated, newTime, err := uc.CheckLink(ctx, link)
 			if err != nil {

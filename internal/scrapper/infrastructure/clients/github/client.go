@@ -15,11 +15,13 @@ import (
 
 type Client struct {
 	httpClient *http.Client
+	token      string
 }
 
-func NewClient(timeout time.Duration) domain.ServiceClient {
+func NewClient(token string, timeout time.Duration) domain.ServiceClient {
 	return &Client{
 		httpClient: &http.Client{Timeout: timeout},
+		token:      token,
 	}
 }
 
@@ -37,7 +39,12 @@ func (c *Client) FetchLastUpdated(ctx context.Context, repoURL string) (time.Tim
 		slog.Error("FetchLastUpdated: Request creation error", "error", err)
 		return time.Time{}, err
 	}
+
+	if c.token != "" {
+		req.Header.Add("Authorization", "token "+c.token)
+	}
 	req.Header.Set("Accept", "application/vnd.github.v3+json")
+	req.Header.Set("User-Agent", "Link-Tracker-App/1.0")
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {

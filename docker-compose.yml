@@ -1,0 +1,80 @@
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: link-tracker
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME}
+    ports:
+      - "${DB_PORT}:5432"
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - link-tracker-net
+
+  scrapper:
+    build:
+      context: .
+      dockerfile: cmd/scrapper/Dockerfile
+    container_name: link-tracker_scrapper
+    ports:
+      - "${SCRAPPER_PORT}:${SCRAPPER_PORT}"
+    environment:
+      BOT_URL: ${BOT_URL}
+      SCRAPPER_PORT: ${SCRAPPER_PORT}
+      DB_HOST: ${DB_HOST}
+      DB_PORT: ${DB_PORT}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${DB_NAME}
+      ACCESS_TYPE: ${ACCESS_TYPE}
+      GH_TOKEN: ${GH_TOKEN}
+      SO_TOKEN: ${SO_TOKEN}
+      CHECK_INTERVAL: ${CHECK_INTERVAL}
+      HTTP_TIMEOUT: ${HTTP_TIMEOUT}
+      LOG_LEVEL: ${LOG_LEVEL}
+      SHUTDOWN_TIMEOUT: ${SHUTDOWN_TIMEOUT}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - link-tracker-net
+
+  bot:
+    build:
+      context: .
+      dockerfile: cmd/bot/Dockerfile
+    container_name: link-tracker-bot
+    ports:
+      - "${BOT_SERVER_PORT}:${BOT_SERVER_PORT}"
+    environment:
+      SCRAPPER_PORT: ${SCRAPPER_PORT}
+      BOT_SERVER_PORT: ${BOT_SERVER_PORT}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
+      BOT_UPDATES_TIMEOUT: ${BOT_UPDATES_TIMEOUT}
+      SCRAPPER_URL: ${SCRAPPER_URL}
+      LOG_LEVEL: ${LOG_LEVEL}
+      HTTP_TIMEOUT: ${HTTP_TIMEOUT}
+      SHUTDOWN_TIMEOUT: ${SHUTDOWN_TIMEOUT}
+    depends_on:
+      scrapper:
+        condition: service_started
+    restart: unless-stopped
+    networks:
+      - link-tracker-net
+
+volumes:
+  pg-data:
+    name: link_tracker_pg_data
+
+networks:
+  link-tracker-net:
+    driver: bridge
