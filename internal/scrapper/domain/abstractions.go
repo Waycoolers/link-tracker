@@ -19,6 +19,7 @@ type LinkRepo interface {
 	GetAllLinks(ctx context.Context) ([]*TrackedLink, error)
 	UpdateLastUpdated(ctx context.Context, url string, t time.Time) error
 	GetChatsByLink(ctx context.Context, url string) ([]int64, error)
+	GetSubscriptionID(ctx context.Context, chatID int64, url string) (int64, error)
 }
 
 type TagRepo interface {

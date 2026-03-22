@@ -17,42 +17,51 @@ type linkRepo struct {
 
 func (r *linkRepo) AddLink(ctx context.Context, chatID int64, url string, tags, filters []string) (*domain.TrackedLink, error) {
 	var link *domain.TrackedLink
+
 	err := r.db.WithTx(func(tx *goqu.TxDatabase) error {
+		var exists bool
+		_, err := tx.From("chats").Select(goqu.L("1")).Where(goqu.C("chat_id").Eq(chatID)).Executor().ScanValContext(ctx, &exists)
+		if err != nil {
+			return err
+		}
+		if !exists {
+			return domain.ErrChatNotFound
+		}
+
 		linkRecord := goqu.Record{"url": url}
 		query := tx.Insert("links").Rows(linkRecord).OnConflict(goqu.DoUpdate("url", linkRecord)).Returning("id")
 		var linkID int64
-		_, err := query.Executor().ScanValContext(ctx, &linkID)
-		if err != nil {
+		if _, err = query.Executor().ScanValContext(ctx, &linkID); err != nil {
 			return err
 		}
 
 		subRecord := goqu.Record{"chat_id": chatID, "link_id": linkID}
 		subQuery := tx.Insert("subscriptions").Rows(subRecord).OnConflict(goqu.DoNothing()).Returning("id")
 		var subID int64
-		_, err = subQuery.Executor().ScanValContext(ctx, &subID)
+		found, err := subQuery.Executor().ScanValContext(ctx, &subID)
 		if err != nil {
-			var existingID int64
-			sel := tx.Select("id").From("subscriptions").Where(goqu.C("chat_id").Eq(chatID), goqu.C("link_id").Eq(linkID))
-			if _, err = sel.Executor().ScanValContext(ctx, &existingID); err != nil {
-				return err
-			}
-			subID = existingID
-		}
-
-		if _, err = tx.Delete("tags").Where(goqu.C("subscription_id").Eq(subID)).Executor().ExecContext(ctx); err != nil {
 			return err
 		}
-		if _, err = tx.Delete("filters").Where(goqu.C("subscription_id").Eq(subID)).Executor().ExecContext(ctx); err != nil {
+		if !found {
+			return domain.ErrLinkAlreadyExists
+		}
+
+		_, err = tx.Delete("tags").Where(goqu.C("subscription_id").Eq(subID)).Executor().ExecContext(ctx)
+		if err != nil {
+			return err
+		}
+		_, err = tx.Delete("filters").Where(goqu.C("subscription_id").Eq(subID)).Executor().ExecContext(ctx)
+		if err != nil {
 			return err
 		}
 
+		// Вставляем новые теги и фильтры
 		for _, tag := range tags {
 			tagRecord := goqu.Record{"subscription_id": subID, "tag": tag}
 			if _, err = tx.Insert("tags").Rows(tagRecord).Executor().ExecContext(ctx); err != nil {
 				return err
 			}
 		}
-
 		for _, filter := range filters {
 			filterRecord := goqu.Record{"subscription_id": subID, "filter": filter}
 			if _, err = tx.Insert("filters").Rows(filterRecord).Executor().ExecContext(ctx); err != nil {
@@ -68,6 +77,7 @@ func (r *linkRepo) AddLink(ctx context.Context, chatID int64, url string, tags, 
 		}
 		return nil
 	})
+
 	return link, err
 }
 
@@ -132,7 +142,7 @@ func (r *linkRepo) GetLinks(ctx context.Context, chatID int64) ([]*domain.Tracke
 
 	rows, err := query.Executor().QueryContext(ctx)
 	if err != nil {
-		slog.Error("GetLinks err", err)
+		slog.Error("GetLinks err", "error", err)
 		return nil, err
 	}
 	defer func(rows *sql.Rows) {
@@ -248,4 +258,23 @@ func prepareString(str string) []string {
 	str = strings.Trim(str, "}")
 	arr := strings.Split(str, ",")
 	return arr
+}
+
+func (r *linkRepo) GetSubscriptionID(ctx context.Context, chatID int64, url string) (int64, error) {
+	var subID int64
+	subsTable := goqu.T("subscriptions").As("s")
+	linksTable := goqu.T("links").As("l")
+	query := r.db.From(subsTable).
+		Join(linksTable, goqu.On(goqu.Ex{"s.link_id": goqu.I("l.id")})).
+		Where(goqu.I("s.chat_id").Eq(chatID), goqu.I("l.url").Eq(url)).
+		Select(goqu.I("s.id"))
+
+	found, err := query.Executor().ScanValContext(ctx, &subID)
+	if err != nil {
+		return 0, err
+	}
+	if !found {
+		return 0, domain.ErrSubscriptionNotFound
+	}
+	return subID, nil
 }

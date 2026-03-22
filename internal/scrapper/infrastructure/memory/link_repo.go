@@ -11,6 +11,11 @@ type linkRepo struct {
 	storage *storage
 }
 
+func (r *linkRepo) GetSubscriptionID(ctx context.Context, chatID int64, url string) (int64, error) {
+	//TODO implement me
+	panic("implement me")
+}
+
 func (r *linkRepo) AddLink(_ context.Context, chatID int64, url string, tags, filters []string) (*domain.TrackedLink, error) {
 	r.storage.mu.Lock()
 	defer r.storage.mu.Unlock()

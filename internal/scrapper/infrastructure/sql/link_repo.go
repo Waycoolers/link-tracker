@@ -52,17 +52,11 @@ func (r *linkRepo) AddLink(ctx context.Context, chatID int64, url string, tags, 
 		RETURNING id
 	`, chatID, linkID).Scan(&subID)
 	if err != nil {
-		err = tx.Rollback(ctx)
-		if err != nil {
-			return nil, err
+		err2 := tx.Rollback(ctx)
+		if err2 != nil {
+			return nil, err2
 		}
 		if errors.Is(err, pgx.ErrNoRows) {
-			err = tx.QueryRow(ctx, `
-				SELECT id FROM subscriptions WHERE chat_id = $1 AND link_id = $2
-			`, chatID, linkID).Scan(&subID)
-			if err != nil {
-				return nil, err
-			}
 			return nil, domain.ErrLinkAlreadyExists
 		}
 		return nil, err
@@ -220,6 +214,9 @@ func (r *linkRepo) GetLinks(ctx context.Context, chatID int64) ([]*domain.Tracke
         GROUP BY l.id, l.url, l.last_updated_at
     `, chatID)
 	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, domain.ErrLinkNotFound
+		}
 		return nil, err
 	}
 	defer rows.Close()
@@ -302,4 +299,20 @@ func (r *linkRepo) GetChatsByLink(ctx context.Context, url string) ([]int64, err
 		return nil, err
 	}
 	return chatIDs, nil
+}
+
+func (r *linkRepo) GetSubscriptionID(ctx context.Context, chatID int64, url string) (int64, error) {
+	var subID int64
+	err := r.pool.QueryRow(ctx, `
+        SELECT s.id FROM subscriptions s
+        JOIN links l ON s.link_id = l.id
+        WHERE s.chat_id = $1 AND l.url = $2
+    `, chatID, url).Scan(&subID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return 0, domain.ErrSubscriptionNotFound
+		}
+		return 0, err
+	}
+	return subID, nil
 }
