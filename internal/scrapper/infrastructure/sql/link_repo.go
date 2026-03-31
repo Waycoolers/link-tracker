@@ -15,18 +15,21 @@ type linkRepo struct {
 }
 
 func (r *linkRepo) AddLink(ctx context.Context, chatID int64, url string, tags, filters []string) (*domain.TrackedLink, error) {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer func(tx pgx.Tx, ctx context.Context) {
+		_ = tx.Rollback(ctx)
+	}(tx, ctx)
+
 	var exists bool
-	err := r.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM chats WHERE chat_id = $1)`, chatID).Scan(&exists)
+	err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM chats WHERE chat_id = $1)`, chatID).Scan(&exists)
 	if err != nil {
 		return nil, err
 	}
 	if !exists {
 		return nil, domain.ErrChatNotFound
-	}
-
-	tx, err := r.pool.Begin(ctx)
-	if err != nil {
-		return nil, err
 	}
 
 	// Вставляем ссылку или получаем её ID
@@ -37,10 +40,6 @@ func (r *linkRepo) AddLink(ctx context.Context, chatID int64, url string, tags, 
 		RETURNING id
 	`, url).Scan(&linkID)
 	if err != nil {
-		err = tx.Rollback(ctx)
-		if err != nil {
-			return nil, err
-		}
 		return nil, err
 	}
 
@@ -52,10 +51,6 @@ func (r *linkRepo) AddLink(ctx context.Context, chatID int64, url string, tags, 
 		RETURNING id
 	`, chatID, linkID).Scan(&subID)
 	if err != nil {
-		err2 := tx.Rollback(ctx)
-		if err2 != nil {
-			return nil, err2
-		}
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, domain.ErrLinkAlreadyExists
 		}
@@ -65,18 +60,10 @@ func (r *linkRepo) AddLink(ctx context.Context, chatID int64, url string, tags, 
 	// Удаляем старые теги и фильтры для этой подписки
 	_, err = tx.Exec(ctx, `DELETE FROM tags WHERE subscription_id = $1`, subID)
 	if err != nil {
-		err = tx.Rollback(ctx)
-		if err != nil {
-			return nil, err
-		}
 		return nil, err
 	}
 	_, err = tx.Exec(ctx, `DELETE FROM filters WHERE subscription_id = $1`, subID)
 	if err != nil {
-		err = tx.Rollback(ctx)
-		if err != nil {
-			return nil, err
-		}
 		return nil, err
 	}
 
@@ -87,10 +74,6 @@ func (r *linkRepo) AddLink(ctx context.Context, chatID int64, url string, tags, 
 			ON CONFLICT (subscription_id, tag) DO NOTHING
 		`, subID, tag)
 		if err != nil {
-			err = tx.Rollback(ctx)
-			if err != nil {
-				return nil, err
-			}
 			return nil, err
 		}
 	}
@@ -101,10 +84,6 @@ func (r *linkRepo) AddLink(ctx context.Context, chatID int64, url string, tags, 
 			ON CONFLICT (subscription_id, filter) DO NOTHING
 		`, subID, filter)
 		if err != nil {
-			err = tx.Rollback(ctx)
-			if err != nil {
-				return nil, err
-			}
 			return nil, err
 		}
 	}
@@ -128,31 +107,22 @@ func (r *linkRepo) RemoveLink(ctx context.Context, chatID int64, url string) err
 	if err != nil {
 		return err
 	}
+	defer func(tx pgx.Tx, ctx context.Context) {
+		_ = tx.Rollback(ctx)
+	}(tx, ctx)
 
 	var chatExists bool
 	err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM chats WHERE chat_id = $1)`, chatID).Scan(&chatExists)
 	if err != nil {
-		err = tx.Rollback(ctx)
-		if err != nil {
-			return err
-		}
 		return err
 	}
 	if !chatExists {
-		err = tx.Rollback(ctx)
-		if err != nil {
-			return err
-		}
 		return domain.ErrChatNotFound
 	}
 
 	var linkID int64
 	err = tx.QueryRow(ctx, `SELECT id FROM links WHERE url = $1`, url).Scan(&linkID)
 	if err != nil {
-		err = tx.Rollback(ctx)
-		if err != nil {
-			return err
-		}
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.ErrLinkNotFound
 		}
@@ -161,37 +131,21 @@ func (r *linkRepo) RemoveLink(ctx context.Context, chatID int64, url string) err
 
 	cmdTag, err := tx.Exec(ctx, `DELETE FROM subscriptions WHERE chat_id = $1 AND link_id = $2`, chatID, linkID)
 	if err != nil {
-		err = tx.Rollback(ctx)
-		if err != nil {
-			return err
-		}
 		return err
 	}
 	if cmdTag.RowsAffected() == 0 {
-		err = tx.Rollback(ctx)
-		if err != nil {
-			return err
-		}
 		return domain.ErrLinkNotFound
 	}
 
 	var remaining int
 	err = tx.QueryRow(ctx, `SELECT COUNT(*) FROM subscriptions WHERE link_id = $1`, linkID).Scan(&remaining)
 	if err != nil {
-		err = tx.Rollback(ctx)
-		if err != nil {
-			return err
-		}
 		return err
 	}
 
 	if remaining == 0 {
 		_, err = tx.Exec(ctx, `DELETE FROM links WHERE id = $1`, linkID)
 		if err != nil {
-			err = tx.Rollback(ctx)
-			if err != nil {
-				return err
-			}
 			return err
 		}
 	}

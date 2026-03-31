@@ -4,10 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"log/slog"
-	"strings"
 	"time"
 
 	"github.com/doug-martin/goqu/v9"
+	"github.com/jackc/pgtype"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/domain"
 )
 
@@ -155,13 +155,13 @@ func (r *linkRepo) GetLinks(ctx context.Context, chatID int64) ([]*domain.Tracke
 	var links []*domain.TrackedLink
 	for rows.Next() {
 		var link domain.TrackedLink
-		var tags, filters string
+		var tags, filters pgtype.TextArray
 		err = rows.Scan(&link.URL, &link.LastUpdated, &tags, &filters)
 		if err != nil {
 			return nil, err
 		}
-		link.Tags = prepareString(tags)
-		link.Filters = prepareString(filters)
+		link.Tags = textArrayToStrings(tags)
+		link.Filters = textArrayToStrings(filters)
 		links = append(links, &link)
 	}
 	if err = rows.Err(); err != nil {
@@ -253,13 +253,6 @@ func (r *linkRepo) GetChatsByLink(ctx context.Context, url string) ([]int64, err
 	return chatIDs, nil
 }
 
-func prepareString(str string) []string {
-	str = strings.Trim(str, "{")
-	str = strings.Trim(str, "}")
-	arr := strings.Split(str, ",")
-	return arr
-}
-
 func (r *linkRepo) GetSubscriptionID(ctx context.Context, chatID int64, url string) (int64, error) {
 	var subID int64
 	subsTable := goqu.T("subscriptions").As("s")
@@ -277,4 +270,15 @@ func (r *linkRepo) GetSubscriptionID(ctx context.Context, chatID int64, url stri
 		return 0, domain.ErrSubscriptionNotFound
 	}
 	return subID, nil
+}
+
+func textArrayToStrings(arr pgtype.TextArray) []string {
+	if arr.Status != pgtype.Present {
+		return []string{}
+	}
+	res := make([]string, len(arr.Elements))
+	for i, e := range arr.Elements {
+		res[i] = e.String
+	}
+	return res
 }

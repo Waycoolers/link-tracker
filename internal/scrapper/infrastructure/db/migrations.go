@@ -23,15 +23,15 @@ func Migrate(cfg *config.DatabaseConfig) error {
 		cfg.Name,
 	)
 	db, err := sql.Open("pgx", dsn)
+	if err != nil {
+		return err
+	}
 	defer func(db *sql.DB) {
 		err = db.Close()
 		if err != nil {
 			slog.Error("Failed to close database connection")
 		}
 	}(db)
-	if err != nil {
-		return err
-	}
 
 	slog.Info("Migrating database")
 	files, err := iofs.New(migrations.Files, ".")

@@ -36,6 +36,9 @@ func (uc *scrapperUseCase) RegisterChatID(ctx context.Context, userID int64, cha
 			Username: username,
 		}
 		err = uc.userRepo.Save(ctx, user)
+		if err != nil {
+			return err
+		}
 		return uc.scrapperClient.RegisterChat(chatID)
 	}
 	return domain.ErrChatAlreadyExists

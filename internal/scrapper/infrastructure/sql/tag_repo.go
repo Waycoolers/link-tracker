@@ -3,6 +3,7 @@ package sql
 import (
 	"context"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -49,23 +50,18 @@ func (r *tagRepo) ReplaceTags(ctx context.Context, subscriptionID int64, tags []
 	if err != nil {
 		return err
 	}
+	defer func(tx pgx.Tx, ctx context.Context) {
+		_ = tx.Rollback(ctx)
+	}(tx, ctx)
 
 	_, err = tx.Exec(ctx, `DELETE FROM tags WHERE subscription_id = $1`, subscriptionID)
 	if err != nil {
-		err = tx.Rollback(ctx)
-		if err != nil {
-			return err
-		}
 		return err
 	}
 
 	for _, tag := range tags {
 		_, err = tx.Exec(ctx, `INSERT INTO tags (subscription_id, tag) VALUES ($1, $2)`, subscriptionID, tag)
 		if err != nil {
-			err = tx.Rollback(ctx)
-			if err != nil {
-				return err
-			}
 			return err
 		}
 	}

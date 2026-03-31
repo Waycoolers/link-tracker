@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"os"
 
 	"github.com/doug-martin/goqu/v9"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -47,8 +46,7 @@ func New(ctx context.Context, cfg *config.DatabaseConfig) (*DB, error) {
 	case "ORM":
 		goquDB, err := newGoquDB(pool)
 		if err != nil {
-			slog.Error("Failed to create goqu database", "error", err)
-			os.Exit(1)
+			return nil, err
 		}
 		repos = orm.New(goquDB)
 	default:
