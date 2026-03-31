@@ -19,7 +19,7 @@ import (
 )
 
 func main() {
-	jsonHandler := slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelError})
+	jsonHandler := slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo})
 	slog.SetDefault(slog.New(jsonHandler))
 	cfg, err := config.Load()
 	if err != nil {

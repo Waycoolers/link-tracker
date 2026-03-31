@@ -50,6 +50,10 @@ func (c *client) RegisterChat(chatID int64) error {
 		}
 	}(resp.Body)
 
+	if resp.StatusCode == http.StatusConflict {
+		return domain.ErrChatAlreadyExists
+	}
+
 	return c.handleResponse(resp, http.StatusOK)
 }
 
@@ -147,6 +151,10 @@ func (c *client) RemoveLink(chatID int64, url string) error {
 			slog.Error("Failed to close response body", "error", err)
 		}
 	}(resp.Body)
+
+	if resp.StatusCode == http.StatusNotFound {
+		return domain.ErrLinkNotFound
+	}
 
 	return c.handleResponse(resp, http.StatusOK)
 }

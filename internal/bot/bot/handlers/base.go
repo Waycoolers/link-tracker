@@ -2,6 +2,8 @@ package handlers
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/bot/application/bot_usecases"
@@ -29,17 +31,17 @@ func (h *baseHandler) Start(ctx context.Context, msg *domain.Message) {
 	userID := msg.UserID
 	name := msg.FirstName
 	username := msg.UserName
+	text := "Добро пожаловать в бота! Используй /help для списка команд."
 
-	err := h.uc.Scrapper.RegisterChatID(ctx, userID, chatID)
+	err := h.uc.Scrapper.RegisterChatID(ctx, userID, chatID, name, username)
 	if err != nil {
-		slog.Error("Error registering chat", "chatID", chatID, "error", err)
-		h.reply(chatID, "Ошибка при регистрации.")
-		return
-	}
-
-	text, err := h.uc.Base.Start(ctx, userID, chatID, name, username)
-	if err != nil {
-		slog.Error("Error while starting user", "error", err)
+		if errors.Is(err, domain.ErrChatAlreadyExists) {
+			text = fmt.Sprintf("С возвращением, %s!", name)
+		} else {
+			slog.Error("Error registering chat", "chatID", chatID, "error", err)
+			h.reply(chatID, "Ошибка при регистрации.")
+			return
+		}
 	}
 
 	h.reply(chatID, text)

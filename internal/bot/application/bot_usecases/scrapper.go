@@ -23,15 +23,25 @@ func (uc *scrapperUseCase) UntrackLink(_ context.Context, chatID int64, link str
 	return uc.scrapperClient.RemoveLink(chatID, link)
 }
 
-func (uc *scrapperUseCase) RegisterChatID(ctx context.Context, userID int64, chatID int64) error {
+func (uc *scrapperUseCase) RegisterChatID(ctx context.Context, userID int64, chatID int64, name string, username string) error {
 	user, err := uc.userRepo.FindByID(ctx, userID)
 	if err != nil {
 		return err
 	}
 	if user == nil {
+		user = &domain.User{
+			ChatID:   chatID,
+			Name:     name,
+			UserID:   userID,
+			Username: username,
+		}
+		err = uc.userRepo.Save(ctx, user)
+		if err != nil {
+			return err
+		}
 		return uc.scrapperClient.RegisterChat(chatID)
 	}
-	return nil
+	return domain.ErrChatAlreadyExists
 }
 
 func (uc *scrapperUseCase) GetLinks(_ context.Context, chatID int64) ([]domain.LinkResponse, error) {

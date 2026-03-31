@@ -8,12 +8,16 @@ import (
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/domain"
 )
 
-func (uc *UseCase) GetAllLinks(ctx context.Context) []*domain.TrackedLink {
-	return uc.repo.GetAllLinks(ctx)
+func (uc *UseCase) GetAllLinks(ctx context.Context) ([]*domain.TrackedLink, error) {
+	links, err := uc.linkRepo.GetAllLinks(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return links, nil
 }
 
 func (uc *UseCase) UpdateLastUpdated(ctx context.Context, url string, t time.Time) error {
-	return uc.repo.UpdateLastUpdated(ctx, url, t)
+	return uc.linkRepo.UpdateLastUpdated(ctx, url, t)
 }
 
 func (uc *UseCase) CheckLink(ctx context.Context, link *domain.TrackedLink) (bool, time.Time, error) {

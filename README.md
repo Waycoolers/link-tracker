@@ -1,24 +1,55 @@
 # LinkTracker
 
-**LinkTracker** – Telegram-бот, который отслеживает изменения на веб-страницах и оперативно информирует пользователя о них.
-
+**LinkTracker** – Telegram-бот, который отслеживает изменения на веб-страницах и оперативно информирует пользователя о
+них.
 
 ## Инструкция по запуску бота (протестировано на Windows)
 
 1. **Создать файл `.env` в корне проекта** со следующим содержимым:
    ```
-   TELEGRAM_BOT_TOKEN=ваш_токен
-   LOG_LEVEL=info
+    TELEGRAM_BOT_TOKEN=ваш_токен
+
+    BOT_UPDATES_TIMEOUT=60
+    BOT_SERVER_PORT=8081
+    BOT_URL=http://bot:8081
+    
+    SCRAPPER_PORT=8080
+    SCRAPPER_URL=http://scrapper:8080
+    CHECK_INTERVAL=30
+    HTTP_TIMEOUT=10
+    
+    ACCESS_TYPE=желаемый тип (SQL или ORM)
+    
+    GH_TOKEN=ваш_токен
+    SO_TOKEN=ваш_токен
+    
+    LOG_LEVEL=info
+    SHUTDOWN_TIMEOUT=5
+
+    DB_HOST=db
+    DB_PORT=5432
+    DB_USER=юзер_бд
+    DB_PASSWORD=пароль_бд
+    DB_NAME=название_бд
+
    ```
 
-2. **Собрать бинарники** – в корне проекта выполнить команду:
+2. **Запустить docker контейнеры** – в корне проекта выполнить команду:
    ```bash
-   make build
+   docker compose up --build -d
    ```
 
-3. **Запустить бота** – Открыть бинарник **Bot** из папки `bin`:
+
+
+   Ура, бот запущен!
+
+
+## Тестирование
+
+Для запуска всех тестов выполните команду:
+
    ```bash
-   ./bin/bot
+       make test
    ```
 
-    Ура, бот запущен!
+По умолчанию тесты используют те же переменные окружения, что и основной бот (см. файл .env).
