@@ -43,6 +43,11 @@ func (r *linkRepo) AddLink(ctx context.Context, chatID int64, url string, tags, 
 		return nil, err
 	}
 
+	_, err = tx.Exec(ctx, `UPDATE links SET last_event_at = NOW() WHERE id = $1`, linkID)
+	if err != nil {
+		return nil, err
+	}
+
 	// Сохраняем связь чата и ссылки
 	var subID int64
 	err = tx.QueryRow(ctx, `
@@ -98,7 +103,7 @@ func (r *linkRepo) AddLink(ctx context.Context, chatID int64, url string, tags, 
 		URL:         url,
 		Tags:        tags,
 		Filters:     filters,
-		LastUpdated: now,
+		LastChecked: now,
 	}, nil
 }
 
@@ -157,7 +162,7 @@ func (r *linkRepo) GetLinks(ctx context.Context, chatID int64) ([]*domain.Tracke
 	rows, err := r.pool.Query(ctx, `
         SELECT
             l.url,
-            l.last_updated_at,
+            l.last_checked_at,
             COALESCE(array_agg(DISTINCT t.tag) FILTER (WHERE t.tag IS NOT NULL), '{}') AS tags,
             COALESCE(array_agg(DISTINCT f.filter) FILTER (WHERE f.filter IS NOT NULL), '{}') AS filters
         FROM subscriptions s
@@ -165,7 +170,7 @@ func (r *linkRepo) GetLinks(ctx context.Context, chatID int64) ([]*domain.Tracke
         LEFT JOIN tags t ON s.id = t.subscription_id
         LEFT JOIN filters f ON s.id = f.subscription_id
         WHERE s.chat_id = $1
-        GROUP BY l.id, l.url, l.last_updated_at
+        GROUP BY l.id, l.url, l.last_checked_at
     `, chatID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -179,7 +184,7 @@ func (r *linkRepo) GetLinks(ctx context.Context, chatID int64) ([]*domain.Tracke
 	for rows.Next() {
 		var link domain.TrackedLink
 		var tags, filters []string
-		err = rows.Scan(&link.URL, &link.LastUpdated, &tags, &filters)
+		err = rows.Scan(&link.URL, &link.LastChecked, &tags, &filters)
 		if err != nil {
 			return nil, err
 		}
@@ -194,31 +199,8 @@ func (r *linkRepo) GetLinks(ctx context.Context, chatID int64) ([]*domain.Tracke
 	return links, nil
 }
 
-func (r *linkRepo) GetAllLinks(ctx context.Context) ([]*domain.TrackedLink, error) {
-	rows, err := r.pool.Query(ctx, `SELECT url, last_updated_at FROM links`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var links []*domain.TrackedLink
-	for rows.Next() {
-		var link domain.TrackedLink
-		if err = rows.Scan(&link.URL, &link.LastUpdated); err != nil {
-			return nil, err
-		}
-		link.Tags = []string{}
-		link.Filters = []string{}
-		links = append(links, &link)
-	}
-	if err = rows.Err(); err != nil {
-		return nil, err
-	}
-	return links, nil
-}
-
-func (r *linkRepo) UpdateLastUpdated(ctx context.Context, url string, t time.Time) error {
-	cmdTag, err := r.pool.Exec(ctx, `UPDATE links SET last_updated_at = $1 WHERE url = $2`, t, url)
+func (r *linkRepo) UpdateLastChecked(ctx context.Context, url string, t time.Time) error {
+	cmdTag, err := r.pool.Exec(ctx, `UPDATE links SET last_checked_at = $1 WHERE url = $2`, t, url)
 	if err != nil {
 		return err
 	}
@@ -269,4 +251,45 @@ func (r *linkRepo) GetSubscriptionID(ctx context.Context, chatID int64, url stri
 		return 0, err
 	}
 	return subID, nil
+}
+
+func (r *linkRepo) GetLinksBatch(ctx context.Context, limit int, offset int) ([]*domain.TrackedLink, error) {
+	rows, err := r.pool.Query(ctx, `
+		SELECT url, last_checked_at, last_event_at
+		FROM links
+		ORDER BY id
+		LIMIT $1 OFFSET $2
+	`, limit, offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var links []*domain.TrackedLink
+	for rows.Next() {
+		var link domain.TrackedLink
+		err = rows.Scan(&link.URL, &link.LastChecked, &link.LastEventAt)
+		if err != nil {
+			return nil, err
+		}
+		link.Tags = []string{}
+		link.Filters = []string{}
+		links = append(links, &link)
+	}
+	err = rows.Err()
+	if err != nil {
+		return nil, err
+	}
+	return links, nil
+}
+
+func (r *linkRepo) UpdateLastEvent(ctx context.Context, url string, t time.Time) error {
+	cmdTag, err := r.pool.Exec(ctx, `UPDATE links SET last_event_at = $1 WHERE url = $2`, t, url)
+	if err != nil {
+		return err
+	}
+	if cmdTag.RowsAffected() == 0 {
+		return domain.ErrLinkNotFound
+	}
+	return nil
 }

@@ -86,7 +86,7 @@ func (s *HTTPServer) handleUpdates(w http.ResponseWriter, r *http.Request) {
 
 	var failures int
 	for _, chatID := range update.TgChatIds {
-		text := fmt.Sprintf("Обновление по ссылке %s:\n %s", update.URL, update.Description)
+		text := fmt.Sprintf("Обновление по ссылке %s:\n%s", update.URL, update.Description)
 		if err := s.bot.BotClient.SendMessage(chatID, text); err != nil {
 			slog.Error("Failed to send update", "chat", chatID, "error", err)
 			failures++

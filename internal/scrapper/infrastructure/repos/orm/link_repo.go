@@ -35,6 +35,13 @@ func (r *linkRepo) AddLink(ctx context.Context, chatID int64, url string, tags, 
 			return err
 		}
 
+		update := tx.Update("links").
+			Set(goqu.Record{"last_event_at": goqu.L("NOW()")}).
+			Where(goqu.C("id").Eq(linkID))
+		if _, err = update.Executor().ExecContext(ctx); err != nil {
+			return err
+		}
+
 		subRecord := goqu.Record{"chat_id": chatID, "link_id": linkID}
 		subQuery := tx.Insert("subscriptions").Rows(subRecord).OnConflict(goqu.DoNothing()).Returning("id")
 		var subID int64
@@ -73,7 +80,7 @@ func (r *linkRepo) AddLink(ctx context.Context, chatID int64, url string, tags, 
 			URL:         url,
 			Tags:        tags,
 			Filters:     filters,
-			LastUpdated: time.Now(),
+			LastChecked: time.Now(),
 		}
 		return nil
 	})
@@ -134,11 +141,11 @@ func (r *linkRepo) GetLinks(ctx context.Context, chatID int64) ([]*domain.Tracke
 		Where(goqu.I("s.chat_id").Eq(chatID)).
 		Select(
 			goqu.I("l.url"),
-			goqu.I("l.last_updated_at"),
+			goqu.I("l.last_checked_at"),
 			goqu.L("COALESCE(array_agg(DISTINCT t.tag) FILTER (WHERE t.tag IS NOT NULL), '{}')").As("tags"),
 			goqu.L("COALESCE(array_agg(DISTINCT f.filter) FILTER (WHERE f.filter IS NOT NULL), '{}')").As("filters"),
 		).
-		GroupBy(goqu.I("l.id"), goqu.I("l.url"), goqu.I("l.last_updated_at"))
+		GroupBy(goqu.I("l.id"), goqu.I("l.url"), goqu.I("l.last_checked_at"))
 
 	rows, err := query.Executor().QueryContext(ctx)
 	if err != nil {
@@ -156,7 +163,7 @@ func (r *linkRepo) GetLinks(ctx context.Context, chatID int64) ([]*domain.Tracke
 	for rows.Next() {
 		var link domain.TrackedLink
 		var tags, filters pgtype.TextArray
-		err = rows.Scan(&link.URL, &link.LastUpdated, &tags, &filters)
+		err = rows.Scan(&link.URL, &link.LastChecked, &tags, &filters)
 		if err != nil {
 			return nil, err
 		}
@@ -170,43 +177,9 @@ func (r *linkRepo) GetLinks(ctx context.Context, chatID int64) ([]*domain.Tracke
 	return links, nil
 }
 
-func (r *linkRepo) GetAllLinks(ctx context.Context) ([]*domain.TrackedLink, error) {
-	query := r.db.From("links").
-		Select(
-			goqu.I("url"),
-			goqu.I("last_updated_at"),
-		)
-
-	rows, err := query.Executor().QueryContext(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer func(rows *sql.Rows) {
-		err = rows.Close()
-		if err != nil {
-			return
-		}
-	}(rows)
-
-	var links []*domain.TrackedLink
-	for rows.Next() {
-		var link domain.TrackedLink
-		if err = rows.Scan(&link.URL, &link.LastUpdated); err != nil {
-			return nil, err
-		}
-		link.Tags = []string{}
-		link.Filters = []string{}
-		links = append(links, &link)
-	}
-	if err = rows.Err(); err != nil {
-		return nil, err
-	}
-	return links, nil
-}
-
-func (r *linkRepo) UpdateLastUpdated(ctx context.Context, url string, t time.Time) error {
+func (r *linkRepo) UpdateLastChecked(ctx context.Context, url string, t time.Time) error {
 	update := r.db.Update("links").
-		Set(goqu.Record{"last_updated_at": t}).
+		Set(goqu.Record{"last_checked_at": t}).
 		Where(goqu.C("url").Eq(url))
 	result, err := update.Executor().ExecContext(ctx)
 	if err != nil {
@@ -281,4 +254,58 @@ func textArrayToStrings(arr pgtype.TextArray) []string {
 		res[i] = e.String
 	}
 	return res
+}
+
+func (r *linkRepo) GetLinksBatch(ctx context.Context, limit int, offset int) ([]*domain.TrackedLink, error) {
+	query := r.db.From("links").
+		Select(
+			goqu.I("url"),
+			goqu.I("last_checked_at"),
+			goqu.I("last_event_at"),
+		).
+		Order(goqu.I("id").Asc()).
+		Limit(uint(limit)).
+		Offset(uint(offset))
+
+	rows, err := query.Executor().QueryContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer func(rows *sql.Rows) {
+		_ = rows.Close()
+	}(rows)
+
+	var links []*domain.TrackedLink
+	for rows.Next() {
+		var link domain.TrackedLink
+		if err = rows.Scan(&link.URL, &link.LastChecked, &link.LastEventAt); err != nil {
+			return nil, err
+		}
+		link.Tags = []string{}
+		link.Filters = []string{}
+		links = append(links, &link)
+	}
+	err = rows.Err()
+	if err != nil {
+		return nil, err
+	}
+	return links, nil
+}
+
+func (r *linkRepo) UpdateLastEvent(ctx context.Context, url string, t time.Time) error {
+	update := r.db.Update("links").
+		Set(goqu.Record{"last_event_at": t}).
+		Where(goqu.C("url").Eq(url))
+	result, err := update.Executor().ExecContext(ctx)
+	if err != nil {
+		return err
+	}
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if rows == 0 {
+		return domain.ErrLinkNotFound
+	}
+	return nil
 }
