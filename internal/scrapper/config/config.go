@@ -22,6 +22,8 @@ type ScrapperConfig struct {
 	BotURL        string
 	CheckInterval int
 	HTTPTimeout   time.Duration
+	BatchSize     int
+	WorkersCount  int
 }
 
 type DatabaseConfig struct {
@@ -107,6 +109,17 @@ func loadScrapperConfig() (*ScrapperConfig, error) {
 		slog.Warn("not found HTTP_TIMEOUT")
 	}
 
+	batchSize := os.Getenv("BATCH_SIZE")
+	if batchSize == "" {
+		batchSize = "100"
+		slog.Warn("not found BATCH_SIZE")
+	}
+
+	workersCount := os.Getenv("WORKERS_COUNT")
+	if workersCount == "" {
+		workersCount = "10"
+	}
+
 	intServerPort, err := strconv.Atoi(serverPort)
 	if err != nil {
 		slog.Error("failed to convert SCRAPPER_PORT to int")
@@ -122,12 +135,24 @@ func loadScrapperConfig() (*ScrapperConfig, error) {
 		slog.Error("failed to convert HTTP_TIMEOUT to int")
 		return nil, err
 	}
+	intBatchSize, err := strconv.Atoi(batchSize)
+	if err != nil {
+		slog.Error("failed to convert BATCH_SIZE to int")
+		return nil, err
+	}
+	intWorkersCount, err := strconv.Atoi(workersCount)
+	if err != nil {
+		slog.Error("failed to convert WORKERS_COUNT to int")
+		return nil, err
+	}
 
 	return &ScrapperConfig{
 		ServerPort:    intServerPort,
 		BotURL:        botURL,
 		CheckInterval: intCheckInterval,
 		HTTPTimeout:   time.Duration(intHTTPTimeout) * time.Second,
+		BatchSize:     intBatchSize,
+		WorkersCount:  intWorkersCount,
 	}, nil
 }
 

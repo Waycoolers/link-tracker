@@ -28,10 +28,10 @@ type Message struct {
 type CallbackQuery struct{}
 
 type LinkUpdate struct {
-	ID          int64
-	URL         string
-	Description string
-	TgChatIds   []int64
+	ID          int64   `json:"id"`
+	URL         string  `json:"url"`
+	Description string  `json:"description"`
+	TgChatIds   []int64 `json:"tg_chat_ids"`
 }
 
 type ApiErrorResponse struct {
@@ -43,8 +43,8 @@ type ApiErrorResponse struct {
 }
 
 type LinkResponse struct {
-	ID      int64
-	URL     string
-	Tags    []string
-	Filters []string
+	ID      int64    `json:"id"`
+	URL     string   `json:"url"`
+	Tags    []string `json:"tags"`
+	Filters []string `json:"filters"`
 }

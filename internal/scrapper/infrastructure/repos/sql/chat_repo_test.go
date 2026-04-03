@@ -1,4 +1,4 @@
-package orm_test
+package sql_test
 
 import (
 	"context"
@@ -10,9 +10,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/domain"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/infrastructure/orm"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/infrastructure/sql"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/infrastructure/testhelpers"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/infrastructure/repos/orm"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/infrastructure/repos/sql"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/testhelpers"
 )
 
 type fixture struct {
@@ -56,7 +56,7 @@ func prepare(t *testing.T, accessType string) *fixture {
 }
 
 func TestChatRepo_CreateChat(t *testing.T) {
-	f := prepare(t, "ORM")
+	f := prepare(t, "SQL")
 	defer f.close()
 
 	err := f.repo.ChatRepo.CreateChat(f.ctx, 123)
@@ -79,7 +79,7 @@ func TestChatRepo_CreateChat(t *testing.T) {
 }
 
 func TestChatRepo_DeleteChat(t *testing.T) {
-	f := prepare(t, "ORM")
+	f := prepare(t, "SQL")
 	defer f.close()
 
 	err := f.repo.ChatRepo.CreateChat(f.ctx, 123)
@@ -106,7 +106,7 @@ func TestChatRepo_DeleteChat(t *testing.T) {
 }
 
 func TestChatRepo_GetChatID(t *testing.T) {
-	f := prepare(t, "ORM")
+	f := prepare(t, "SQL")
 	defer f.close()
 
 	err := f.repo.ChatRepo.CreateChat(f.ctx, 123)
@@ -125,7 +125,7 @@ func TestChatRepo_GetChatID(t *testing.T) {
 }
 
 func TestChatRepo_UpdateChat(t *testing.T) {
-	f := prepare(t, "ORM")
+	f := prepare(t, "SQL")
 	defer f.close()
 
 	err := f.repo.ChatRepo.CreateChat(f.ctx, 123)
