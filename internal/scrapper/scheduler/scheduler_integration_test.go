@@ -115,37 +115,38 @@ func prepareIntegration(t *testing.T, accessType string, ghHandler http.HandlerF
 	fixture.scheduler = scheduler.New(cfg, uc, httpSender)
 
 	fixture.cleanup = func() {
-		pool.Close()
-		cleanup()
+		fixture.scheduler.Stop()
 		fixture.botServer.Close()
 		fixture.soServer.Close()
 		fixture.ghServer.Close()
-		fixture.scheduler.Stop()
+		pool.Close()
+		cleanup()
 	}
 	return fixture
 }
 
-func prepareLink(t *testing.T, url string, chatID int64, fixture *testFixture) {
+func prepareLink(t *testing.T, url string, chatID int64, fixture *testFixture) error {
 	t.Helper()
 
 	err := fixture.repo.ChatRepo.CreateChat(fixture.ctx, chatID)
 	if err != nil {
-		t.Fatal(err)
+		return err
 	}
 	_, err = fixture.repo.LinkRepo.AddLink(fixture.ctx, chatID, url, nil, nil)
 	if err != nil {
-		t.Fatal(err)
+		return err
 	}
 
 	pastTime := time.Date(2007, time.January, 1, 12, 0, 0, 0, time.UTC)
 	err = fixture.repo.LinkRepo.UpdateLastEvent(fixture.ctx, url, pastTime)
 	if err != nil {
-		t.Fatal(err)
+		return err
 	}
+	return nil
 }
 
 func TestIntegration_GithubIssue(t *testing.T) {
-	githubHandler := func(w http.ResponseWriter, r *http.Request) {
+	ghHandler := func(w http.ResponseWriter, r *http.Request) {
 		issue := []map[string]any{
 			{
 				"title":        "Integration Test Issue",
@@ -163,15 +164,18 @@ func TestIntegration_GithubIssue(t *testing.T) {
 
 	for _, accessType := range accessTypes {
 		// Arrange
-		fixture := prepareIntegration(t, accessType, githubHandler, nil)
+		fixture := prepareIntegration(t, accessType, ghHandler, nil)
 
 		link := "https://github.com/Repo/Test"
 		chatID := int64(123)
-		prepareLink(t, link, chatID, fixture)
+		err := prepareLink(t, link, chatID, fixture)
+		if err != nil {
+			t.Fatal(err)
+		}
 
 		//Act
 		fixture.scheduler.Start(fixture.ctx)
-		err := fixture.waitForNotifications(1, 5*time.Second)
+		err = fixture.waitForNotifications(1, 5*time.Second)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -197,7 +201,7 @@ func TestIntegration_GithubIssue(t *testing.T) {
 }
 
 func TestIntegration_GithubIssue_WithLongBody(t *testing.T) {
-	githubHandler := func(w http.ResponseWriter, r *http.Request) {
+	ghHandler := func(w http.ResponseWriter, r *http.Request) {
 		longBody := strings.Repeat("Very very very long body", 100)
 		issue := []map[string]any{
 			{
@@ -216,15 +220,18 @@ func TestIntegration_GithubIssue_WithLongBody(t *testing.T) {
 
 	for _, accessType := range accessTypes {
 		// Arrange
-		fixture := prepareIntegration(t, accessType, githubHandler, nil)
+		fixture := prepareIntegration(t, accessType, ghHandler, nil)
 
 		link := "https://github.com/Repo/Test"
 		chatID := int64(123)
-		prepareLink(t, link, chatID, fixture)
+		err := prepareLink(t, link, chatID, fixture)
+		if err != nil {
+			t.Fatal(err)
+		}
 
 		//Act
 		fixture.scheduler.Start(fixture.ctx)
-		err := fixture.waitForNotifications(1, 5*time.Second)
+		err = fixture.waitForNotifications(1, 5*time.Second)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -284,11 +291,14 @@ func TestIntegration_StackoverflowAnswer(t *testing.T) {
 
 		link := "https://stackoverflow.com/questions/123"
 		chatID := int64(123)
-		prepareLink(t, link, chatID, fixture)
+		err := prepareLink(t, link, chatID, fixture)
+		if err != nil {
+			t.Fatal(err)
+		}
 
 		// Act
 		fixture.scheduler.Start(fixture.ctx)
-		err := fixture.waitForNotifications(1, 5*time.Second)
+		err = fixture.waitForNotifications(1, 5*time.Second)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -349,11 +359,14 @@ func TestIntegration_StackoverflowAnswer_WithLongBody(t *testing.T) {
 
 		link := "https://stackoverflow.com/questions/123"
 		chatID := int64(123)
-		prepareLink(t, link, chatID, fixture)
+		err := prepareLink(t, link, chatID, fixture)
+		if err != nil {
+			t.Fatal(err)
+		}
 
 		// Act
 		fixture.scheduler.Start(fixture.ctx)
-		err := fixture.waitForNotifications(1, 5*time.Second)
+		err = fixture.waitForNotifications(1, 5*time.Second)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -393,11 +406,14 @@ func TestIntegration_Github_BadServer(t *testing.T) {
 
 		link := "https://github.com/Repo/Test"
 		chatID := int64(123)
-		prepareLink(t, link, chatID, fixture)
+		err := prepareLink(t, link, chatID, fixture)
+		if err != nil {
+			t.Fatal(err)
+		}
 
 		// Act
 		fixture.scheduler.Start(fixture.ctx)
-		err := fixture.waitForNotifications(1, 5*time.Second)
+		err = fixture.waitForNotifications(1, 5*time.Second)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -419,19 +435,118 @@ func TestIntegration_Github_BadServer(t *testing.T) {
 
 func TestIntegration_BatchProcessing(t *testing.T) {
 	ghHandler := func(w http.ResponseWriter, r *http.Request) {
+		issue := []map[string]any{
+			{
+				"title":        "Integration Test Issue",
+				"user":         map[string]string{"login": "test"},
+				"created_at":   time.Now().UTC().Format(time.RFC3339),
+				"body":         "Test body",
+				"pull_request": nil,
+			},
+		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte("[]"))
+		_ = json.NewEncoder(w).Encode(issue)
 	}
 
 	accessTypes := []string{"SQL", "ORM"}
 	for _, accessType := range accessTypes {
+		// Arrange
 		fixture := prepareIntegration(t, accessType, ghHandler, nil)
 
 		const numLinks = 10
 		for i := 0; i < numLinks; i++ {
 			link := fmt.Sprintf("https://github.com/Repo/Test%d", i)
 			chatID := int64(100 + i)
-			prepareLink(t, link, chatID, fixture)
+			err := prepareLink(t, link, chatID, fixture)
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		// Act
+		fixture.scheduler.Start(fixture.ctx)
+		err := fixture.waitForNotifications(10, 5*time.Second)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		// Assert
+		notifications := fixture.getNotifications()
+		got := len(notifications)
+		expected := 10
+		if got != expected {
+			t.Errorf("got %d notifications, want %d", got, expected)
+		}
+
+		fixture.cleanup()
+	}
+}
+
+func TestIntegration_BatchProcessingWithErrors(t *testing.T) {
+	ghHandler := func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "Test4") || strings.Contains(r.URL.Path, "Test7") {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		issue := []map[string]any{
+			{
+				"title":        "Integration Test Issue",
+				"user":         map[string]string{"login": "test"},
+				"created_at":   time.Now().UTC().Format(time.RFC3339),
+				"body":         "Test body",
+				"pull_request": nil,
+			},
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(issue)
+	}
+
+	accessTypes := []string{"SQL", "ORM"}
+	for _, accessType := range accessTypes {
+		// Arrange
+		fixture := prepareIntegration(t, accessType, ghHandler, nil)
+
+		const numLinks = 10
+		for i := 0; i < numLinks; i++ {
+			link := fmt.Sprintf("https://github.com/Repo/Test%d", i)
+			chatID := int64(100 + i)
+			err := prepareLink(t, link, chatID, fixture)
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		// Act
+		fixture.scheduler.Start(fixture.ctx)
+		err := fixture.waitForNotifications(10, 5*time.Second)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		// Assert
+		notifications := fixture.getNotifications()
+		got := len(notifications)
+		expected := 10
+		if got != expected {
+			t.Errorf("got %d notifications, want %d", got, expected)
+		}
+
+		countCorrect := 0
+		countIncorrect := 0
+		for _, notification := range notifications {
+			if strings.Contains(notification.Description, "Не удалось проверить ссылку."+
+				" Повторная попытка будет выполнена позже.") {
+				countIncorrect++
+			}
+			if strings.Contains(notification.Description, "Integration Test Issue") {
+				countCorrect++
+			}
+		}
+		if countCorrect != 8 {
+			t.Errorf("got %d correct notifications, want %d", countCorrect, 8)
+		}
+		if countIncorrect != 2 {
+			t.Errorf("got %d incorrect notifications, want %d", countIncorrect, 2)
 		}
 
 		fixture.cleanup()
