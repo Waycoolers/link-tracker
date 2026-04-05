@@ -18,6 +18,8 @@
     CHECK_INTERVAL=30
     HTTP_TIMEOUT=10
     
+    BATCH_SIZE=50
+    WORKERS_COUNT=5
     ACCESS_TYPE=желаемый тип (SQL или ORM)
     
     GH_TOKEN=ваш_токен
