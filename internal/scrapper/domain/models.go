@@ -49,5 +49,14 @@ type TrackedLink struct {
 	URL         string    `db:"url" json:"url"`
 	Tags        []string  `db:"tags" json:"tags"`
 	Filters     []string  `db:"filters" json:"filters"`
-	LastUpdated time.Time `db:"last_updated" json:"last_updated"`
+	LastChecked time.Time `db:"last_checked" json:"last_checked"`
+	LastEventAt time.Time `db:"last_event_at" json:"last_event_at"`
+}
+
+type Event struct {
+	Title     string
+	Author    string
+	CreatedAt time.Time
+	Preview   string
+	Type      string // "issue", "pull_request", "answer", "comment"
 }

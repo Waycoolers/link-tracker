@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -17,12 +18,22 @@ import (
 type Client struct {
 	httpClient *http.Client
 	token      string
+	baseURL    string
 }
 
 func NewClient(token string, timeout time.Duration) domain.ServiceClient {
 	return &Client{
 		httpClient: &http.Client{Timeout: timeout},
 		token:      token,
+		baseURL:    "https://api.stackoverflow.com",
+	}
+}
+
+func NewClientWithBaseUrl(baseUrl string, token string, timeout time.Duration) domain.ServiceClient {
+	return &Client{
+		httpClient: &http.Client{Timeout: timeout},
+		token:      token,
+		baseURL:    baseUrl,
 	}
 }
 
@@ -39,7 +50,7 @@ func (c *Client) FetchLastUpdated(ctx context.Context, questionURL string) (time
 		return time.Time{}, fmt.Errorf("invalid question id: %s", idStr)
 	}
 
-	apiURL := fmt.Sprintf("https://api.stackexchange.com/2.3/questions/%d?site=stackoverflow", id)
+	apiURL := fmt.Sprintf("%s/2.3/questions/%d?site=stackoverflow", c.baseURL, id)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, apiURL, nil)
 	if err != nil {
 		slog.Error("FetchLastUpdated http.NewRequestWithContext", "error", err)
@@ -49,6 +60,7 @@ func (c *Client) FetchLastUpdated(ctx context.Context, questionURL string) (time
 	if c.token != "" {
 		req.Header.Add("Authorization", "token "+c.token)
 	}
+	req.Header.Set("User-Agent", "Link-Tracker-App/1.0")
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
@@ -82,4 +94,202 @@ func (c *Client) FetchLastUpdated(ctx context.Context, questionURL string) (time
 		return time.Time{}, fmt.Errorf("question not found")
 	}
 	return time.Unix(wrapper.Items[0].LastActivityDate, 0), nil
+}
+
+func (c *Client) FetchEvents(ctx context.Context, resourceURL string, since time.Time) ([]domain.Event, error) {
+	id, err := parseQuestionID(resourceURL)
+	if err != nil {
+		return nil, err
+	}
+
+	q, err := c.getQuestion(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	title := q.Title
+
+	answers, err := c.getAnswers(ctx, id, since)
+	if err != nil {
+		slog.Error("failed to fetch answers", "error", err)
+		answers = nil
+	}
+	comments, err := c.getComments(ctx, id, since)
+	if err != nil {
+		slog.Error("failed to fetch comments", "error", err)
+		comments = nil
+	}
+
+	var events []domain.Event
+
+	// Обработка ответов
+	for _, ans := range answers {
+		createdAt := time.Unix(ans.CreationDate, 0)
+		if !since.IsZero() && !createdAt.After(since) {
+			continue
+		}
+		preview := truncate(ans.Body, 200)
+		events = append(events, domain.Event{
+			Title:     title,
+			Author:    ans.Owner.DisplayName,
+			CreatedAt: createdAt,
+			Preview:   preview,
+			Type:      "answer",
+		})
+	}
+
+	// Обработка комментариев
+	for _, cmt := range comments {
+		createdAt := time.Unix(cmt.CreationDate, 0)
+		if !since.IsZero() && !createdAt.After(since) {
+			continue
+		}
+		preview := truncate(cmt.Body, 200)
+		events = append(events, domain.Event{
+			Title:     title,
+			Author:    cmt.Owner.DisplayName,
+			CreatedAt: createdAt,
+			Preview:   preview,
+			Type:      "comment",
+		})
+	}
+
+	// Сортировка по времени создания
+	sort.Slice(events, func(i, j int) bool {
+		return events[i].CreatedAt.Before(events[j].CreatedAt)
+	})
+
+	return events, nil
+}
+
+type Question struct {
+	Title string `json:"title"`
+	Body  string `json:"body"`
+}
+
+type Answer struct {
+	AnswerID     int64  `json:"answer_id"`
+	Body         string `json:"body"`
+	CreationDate int64  `json:"creation_date"`
+	Owner        struct {
+		DisplayName string `json:"display_name"`
+	} `json:"owner"`
+}
+
+type Comment struct {
+	CommentID    int64  `json:"comment_id"`
+	Body         string `json:"body"`
+	CreationDate int64  `json:"creation_date"`
+	Owner        struct {
+		DisplayName string `json:"display_name"`
+	} `json:"owner"`
+}
+
+func (c *Client) fetch(ctx context.Context, url string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	if c.token != "" {
+		req.Header.Set("Authorization", "Bearer "+c.token)
+	}
+	req.Header.Set("User-Agent", "Link-Tracker/1.0")
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer func(Body io.ReadCloser) {
+		_ = Body.Close()
+	}(resp.Body)
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("stackexchange API returned %s", resp.Status)
+	}
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, err
+	}
+	return body, nil
+}
+
+func parseQuestionID(questionURL string) (int64, error) {
+	parts := strings.Split(strings.TrimPrefix(questionURL, "https://stackoverflow.com/questions/"), "/")
+	if len(parts) < 1 {
+		return 0, fmt.Errorf("invalid stackoverflow url: %s", questionURL)
+	}
+	idStr := parts[0]
+	id, err := strconv.ParseInt(idStr, 10, 64)
+	if err != nil {
+		return 0, fmt.Errorf("invalid question id: %s", idStr)
+	}
+	return id, nil
+}
+
+func (c *Client) getQuestion(ctx context.Context, id int64) (*Question, error) {
+	url := fmt.Sprintf("%s/2.3/questions/%d?site=stackoverflow&filter=withbody", c.baseURL, id)
+	body, err := c.fetch(ctx, url)
+	if err != nil {
+		return nil, err
+	}
+	var wrapper struct {
+		Items []Question `json:"items"`
+	}
+	err = json.Unmarshal(body, &wrapper)
+	if err != nil {
+		return nil, err
+	}
+	if len(wrapper.Items) == 0 {
+		return nil, fmt.Errorf("question not found")
+	}
+	return &wrapper.Items[0], nil
+}
+
+func (c *Client) getAnswers(ctx context.Context, id int64, since time.Time) ([]Answer, error) {
+	url := fmt.Sprintf("%s/2.3/questions/%d/answers?site=stackoverflow&order=desc&sort=creation&filter=withbody", c.baseURL, id)
+	if !since.IsZero() {
+		url += fmt.Sprintf("&fromdate=%d", since.Unix())
+	}
+	body, err := c.fetch(ctx, url)
+	if err != nil {
+		return nil, err
+	}
+	var wrapper struct {
+		Items []Answer `json:"items"`
+	}
+	err = json.Unmarshal(body, &wrapper)
+	if err != nil {
+		return nil, err
+	}
+	return wrapper.Items, nil
+}
+
+func (c *Client) getComments(ctx context.Context, id int64, since time.Time) ([]Comment, error) {
+	url := fmt.Sprintf("%s/2.3/questions/%d/comments?site=stackoverflow&order=desc&sort=creation&filter=withbody", c.baseURL, id)
+	if !since.IsZero() {
+		url += fmt.Sprintf("&fromdate=%d", since.Unix())
+	}
+	body, err := c.fetch(ctx, url)
+	if err != nil {
+		return nil, err
+	}
+	var wrapper struct {
+		Items []Comment `json:"items"`
+	}
+	err = json.Unmarshal(body, &wrapper)
+	if err != nil {
+		return nil, err
+	}
+	return wrapper.Items, nil
+}
+
+func truncate(s string, maxLen int) string {
+	if maxLen <= 0 {
+		return ""
+	}
+	runes := []rune(s)
+	if len(runes) <= maxLen {
+		return s
+	}
+	return string(runes[:maxLen]) + " ..."
 }

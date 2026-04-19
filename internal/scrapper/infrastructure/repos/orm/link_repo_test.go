@@ -205,7 +205,7 @@ func TestLinkRepo_GetAllLinksDifferentLinks(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddLink failed: %v", err)
 	}
-	links, err := f.repo.LinkRepo.GetAllLinks(f.ctx)
+	links, err := f.repo.LinkRepo.GetLinksBatch(f.ctx, 5, 0)
 	if err != nil {
 		t.Fatalf("GetAllLinks failed: %v", err)
 	}
@@ -246,7 +246,7 @@ func TestLinkRepo_GetAllLinksSameLinks(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddLink failed: %v", err)
 	}
-	links, err := f.repo.LinkRepo.GetAllLinks(f.ctx)
+	links, err := f.repo.LinkRepo.GetLinksBatch(f.ctx, 5, 0)
 	if err != nil {
 		t.Fatalf("GetAllLinks failed: %v", err)
 	}
@@ -259,7 +259,7 @@ func TestLinkRepo_GetAllLinksSameLinks(t *testing.T) {
 	}
 }
 
-func TestLinkRepo_UpdateLastUpdated(t *testing.T) {
+func TestLinkRepo_UpdateLastChecked(t *testing.T) {
 	f := prepare(t, "ORM")
 	defer f.close()
 
@@ -275,17 +275,17 @@ func TestLinkRepo_UpdateLastUpdated(t *testing.T) {
 		t.Fatalf("AddLink failed: %v", err)
 	}
 	newTime := time.Date(2099, time.April, 1, 0, 0, 0, 0, time.UTC)
-	err = f.repo.LinkRepo.UpdateLastUpdated(f.ctx, url, newTime)
+	err = f.repo.LinkRepo.UpdateLastChecked(f.ctx, url, newTime)
 	if err != nil {
-		t.Fatalf("UpdateLastUpdated failed: %v", err)
+		t.Fatalf("UpdateLastChecked failed: %v", err)
 	}
-	links, err := f.repo.LinkRepo.GetAllLinks(f.ctx)
+	links, err := f.repo.LinkRepo.GetLinksBatch(f.ctx, 5, 0)
 	if err != nil {
 		t.Fatalf("GetAllLinks failed: %v", err)
 	}
 
-	if links[0].LastUpdated.UTC() != newTime {
-		t.Errorf("UpdateLastUpdated want: %v, got: %v", newTime, links[0].LastUpdated)
+	if links[0].LastChecked.UTC() != newTime {
+		t.Errorf("UpdateLastChecked want: %v, got: %v", newTime, links[0].LastChecked)
 	}
 }
 
@@ -326,5 +326,87 @@ func TestLinkRepo_GetChatsByLink(t *testing.T) {
 	}
 	if chats[1] != 321 {
 		t.Errorf("GetChatsByLink want: %v, got: %v", 321, chats[1])
+	}
+}
+
+func TestLinkRepo_GetLinksBatchWithBatch(t *testing.T) {
+	f := prepare(t, "ORM")
+	defer f.close()
+
+	err := f.repo.ChatRepo.CreateChat(f.ctx, 123)
+	if err != nil {
+		t.Fatalf("CreateChat failed: %v", err)
+	}
+	err = f.repo.ChatRepo.CreateChat(f.ctx, 321)
+	if err != nil {
+		t.Fatalf("CreateChat failed: %v", err)
+	}
+
+	tags := []string{"1", "2", "3"}
+	filters := []string{"f1", "f2"}
+	url := "https://test1.ru"
+	_, err = f.repo.LinkRepo.AddLink(f.ctx, 123, url, tags, filters)
+	if err != nil {
+		t.Fatalf("AddLink failed: %v", err)
+	}
+	tags2 := []string{"10", "20", "30"}
+	filters2 := []string{"f10", "f20"}
+	url = "https://test2.ru"
+	_, err = f.repo.LinkRepo.AddLink(f.ctx, 321, url, tags2, filters2)
+	if err != nil {
+		t.Fatalf("AddLink failed: %v", err)
+	}
+	tags3 := []string{"100", "200", "300"}
+	filters3 := []string{"f100", "f200"}
+	url = "https://test3.ru"
+	_, err = f.repo.LinkRepo.AddLink(f.ctx, 321, url, tags3, filters3)
+	if err != nil {
+		t.Fatalf("AddLink failed: %v", err)
+	}
+
+	links1, err := f.repo.LinkRepo.GetLinksBatch(f.ctx, 2, 0)
+	if err != nil {
+		t.Fatalf("GetAllLinks failed: %v", err)
+	}
+	links2, err := f.repo.LinkRepo.GetLinksBatch(f.ctx, 2, 2)
+	if err != nil {
+		t.Fatalf("GetAllLinks failed: %v", err)
+	}
+
+	if len(links1) != 2 {
+		t.Errorf("GetAllLinks want: %v, got: %v", 1, len(links1))
+	}
+	if len(links2) != 1 {
+		t.Errorf("GetAllLinks want: %v, got: %v", 1, len(links2))
+	}
+}
+
+func TestLinkRepo_UpdateLastEvent(t *testing.T) {
+	f := prepare(t, "ORM")
+	defer f.close()
+
+	err := f.repo.ChatRepo.CreateChat(f.ctx, 123)
+	if err != nil {
+		t.Fatalf("CreateChat failed: %v", err)
+	}
+	tags := []string{"1", "2", "3"}
+	filters := []string{"f1", "f2"}
+	url := "https://test.ru"
+	_, err = f.repo.LinkRepo.AddLink(f.ctx, 123, url, tags, filters)
+	if err != nil {
+		t.Fatalf("AddLink failed: %v", err)
+	}
+	newTime := time.Date(2099, time.April, 1, 0, 0, 0, 0, time.UTC)
+	err = f.repo.LinkRepo.UpdateLastEvent(f.ctx, url, newTime)
+	if err != nil {
+		t.Fatalf("UpdateLastEvent failed: %v", err)
+	}
+	links, err := f.repo.LinkRepo.GetLinksBatch(f.ctx, 5, 0)
+	if err != nil {
+		t.Fatalf("GetAllLinks failed: %v", err)
+	}
+
+	if links[0].LastEventAt.UTC() != newTime {
+		t.Errorf("UpdateLastEvent want: %v, got: %v", newTime, links[0].LastChecked)
 	}
 }

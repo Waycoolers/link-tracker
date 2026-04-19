@@ -14,6 +14,7 @@ import (
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/infrastructure/clients/github"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/infrastructure/clients/stackoverflow"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/infrastructure/db"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/infrastructure/sender"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/scheduler"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/server"
 )
@@ -51,10 +52,13 @@ func main() {
 	srv := server.New(cfg, handler)
 	srv.Run()
 
-	scheduler.Start(ctx, cfg, uc)
+	httpSender := sender.NewHTTPSender(cfg.Scrapper.BotURL)
+	sch := scheduler.New(cfg.Scrapper, uc, httpSender)
+	sch.Start(ctx)
 
 	<-ctx.Done()
 	db.Close(database.Pool)
+	sch.Stop()
 	slog.Info("Shutting down scrapper...")
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
 	defer cancel()

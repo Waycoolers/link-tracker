@@ -16,10 +16,11 @@ type LinkRepo interface {
 	AddLink(ctx context.Context, chatID int64, url string, tags, filters []string) (*TrackedLink, error)
 	RemoveLink(ctx context.Context, chatID int64, url string) error
 	GetLinks(ctx context.Context, chatID int64) ([]*TrackedLink, error)
-	GetAllLinks(ctx context.Context) ([]*TrackedLink, error)
-	UpdateLastUpdated(ctx context.Context, url string, t time.Time) error
+	UpdateLastChecked(ctx context.Context, url string, t time.Time) error
 	GetChatsByLink(ctx context.Context, url string) ([]int64, error)
 	GetSubscriptionID(ctx context.Context, chatID int64, url string) (int64, error)
+	GetLinksBatch(ctx context.Context, limit int, offset int) ([]*TrackedLink, error)
+	UpdateLastEvent(ctx context.Context, url string, t time.Time) error
 }
 
 type TagRepo interface {
@@ -31,4 +32,9 @@ type TagRepo interface {
 
 type ServiceClient interface {
 	FetchLastUpdated(ctx context.Context, repoURL string) (time.Time, error)
+	FetchEvents(ctx context.Context, resourceURL string, since time.Time) ([]Event, error)
+}
+
+type UpdateSender interface {
+	SendUpdate(ctx context.Context, update LinkUpdate) error
 }
