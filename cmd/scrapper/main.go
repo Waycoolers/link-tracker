@@ -10,6 +10,7 @@ import (
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/bot/logger"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/application/usecases"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/config"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/domain"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/handlers"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/infrastructure/clients/github"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/infrastructure/clients/stackoverflow"
@@ -17,6 +18,7 @@ import (
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/infrastructure/sender"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/scheduler"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/server"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/kafka"
 )
 
 func main() {
@@ -52,8 +54,23 @@ func main() {
 	srv := server.New(cfg, handler)
 	srv.Run()
 
-	httpSender := sender.NewHTTPSender(cfg.Scrapper.BotURL)
-	sch := scheduler.New(cfg.Scrapper, uc, httpSender)
+	var snd domain.UpdateSender
+	switch cfg.SenderType {
+	case "http":
+		snd = sender.NewHTTPSender(cfg.Scrapper.BotURL)
+	case "kafka":
+		err = kafka.EnsureTopic(cfg.Kafka.Brokers, cfg.Kafka.Topic, 3, 3)
+		if err != nil {
+			slog.Error("Failed to ensure topic", "error", err)
+		}
+		snd = sender.NewKafkaSender(cfg.Kafka)
+	default:
+		slog.Error("Unknown sender type", "type", cfg.SenderType)
+		os.Exit(1)
+	}
+	slog.Info("Sender type", "type", cfg.SenderType)
+
+	sch := scheduler.New(cfg.Scrapper, uc, snd)
 	sch.Start(ctx)
 
 	<-ctx.Done()
