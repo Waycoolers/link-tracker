@@ -11,10 +11,9 @@ import (
 )
 
 var (
-	kafkaOnce      sync.Once
-	kafkaBrokers   []string
-	kafkaContainer *kafka.KafkaContainer
-	kafkaCleanup   func()
+	kafkaOnce    sync.Once
+	kafkaBrokers []string
+	kafkaCleanup func()
 )
 
 func StartKafkaOnce(ctx context.Context) (brokers []string, cleanup func(), err error) {
@@ -28,7 +27,6 @@ func StartKafkaOnce(ctx context.Context) (brokers []string, cleanup func(), err 
 		if err != nil {
 			panic(err)
 		}
-		kafkaContainer = container
 
 		br, err := container.Brokers(ctx)
 		if err != nil {
