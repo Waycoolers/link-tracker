@@ -34,6 +34,16 @@
     DB_PASSWORD=пароль_бд
     DB_NAME=название_бд
 
+    KAFKA_UI_PORT=8082
+    KAFKA_BROKERS=localhost:9092
+    KAFKA_TOPIC=link-updates
+    
+    PRODUCER_BATCH_SIZE=100
+    PRODUCER_BATCH_TIMEOUT=10
+    CONSUMER_MAX_RETRIES=5
+    CONSUMER_RETRY_INTERVAL=3
+    CONSUMER_GROUP=bot-group
+    KAFKA_DLQ_TOPIC=link-updates-dlq
    ```
 
 2. **Запустить docker контейнеры** – в корне проекта выполнить команду:
