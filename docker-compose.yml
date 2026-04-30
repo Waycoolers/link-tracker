@@ -45,6 +45,7 @@ services:
       KAFKA_TOPIC: ${KAFKA_TOPIC}
       PRODUCER_BATCH_SIZE: ${PRODUCER_BATCH_SIZE}
       PRODUCER_BATCH_TIMEOUT: ${PRODUCER_BATCH_TIMEOUT}
+      VALKEY_ADDRS: ${VALKEY_ADDRS}
     depends_on:
       db:
         condition: service_healthy
@@ -227,6 +228,67 @@ services:
     networks:
       - link-tracker-net
 
+  valkey-node-0:
+    image: docker.io/bitnamilegacy/valkey-cluster:latest
+    hostname: valkey-node-0
+    volumes:
+      - valkey-cluster_data-0:/bitnami/valkey/data
+    environment:
+      - ALLOW_EMPTY_PASSWORD=yes
+      - VALKEY_NODES=valkey-node-0 valkey-node-1 valkey-node-2
+      - VALKEY_CLUSTER_REPLICAS=0
+      - VALKEY_CLUSTER_CREATOR=yes
+    networks:
+      - link-tracker-net
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD-SHELL", "valkey-cli ping || exit 1" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  valkey-node-1:
+    image: docker.io/bitnamilegacy/valkey-cluster:latest
+    hostname: valkey-node-1
+    volumes:
+      - valkey-cluster_data-1:/bitnami/valkey/data
+    environment:
+      - ALLOW_EMPTY_PASSWORD=yes
+      - VALKEY_NODES=valkey-node-0 valkey-node-1 valkey-node-2
+      - VALKEY_CLUSTER_REPLICAS=0
+    networks:
+      - link-tracker-net
+    ports:
+      - "6380:6379"
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD-SHELL", "valkey-cli ping || exit 1" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  valkey-node-2:
+    image: docker.io/bitnamilegacy/valkey-cluster:latest
+    hostname: valkey-node-2
+    volumes:
+      - valkey-cluster_data-2:/bitnami/valkey/data
+    environment:
+      - ALLOW_EMPTY_PASSWORD=yes
+      - VALKEY_NODES=valkey-node-0 valkey-node-1 valkey-node-2
+      - VALKEY_CLUSTER_REPLICAS=0
+    networks:
+      - link-tracker-net
+    ports:
+      - "6381:6379"
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD-SHELL", "valkey-cli ping || exit 1" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
 volumes:
   pg-data:
     name: link_tracker_pg_data
@@ -235,6 +297,9 @@ volumes:
   kafka_data3:
   zookeeper_data:
   zookeeper_log:
+  valkey-cluster_data-0:
+  valkey-cluster_data-1:
+  valkey-cluster_data-2:
 
 networks:
   link-tracker-net:
