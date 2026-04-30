@@ -136,6 +136,12 @@ func (s *Scheduler) processLink(ctx context.Context, link *domain.TrackedLink) e
 		return err
 	}
 
+	maxTime := maxEventTime(events)
+	err = s.uc.UpdateLastEvent(ctx, link.URL, maxTime)
+	if err != nil {
+		slog.Error("Failed to update last_event_at", "url", link.URL, "error", err)
+	}
+
 	for _, ev := range events {
 		update, err := s.uc.GetEventUpdate(ctx, link, ev)
 		if err != nil {
@@ -149,11 +155,6 @@ func (s *Scheduler) processLink(ctx context.Context, link *domain.TrackedLink) e
 		}
 	}
 
-	maxTime := maxEventTime(events)
-	err = s.uc.UpdateLastEvent(ctx, link.URL, maxTime)
-	if err != nil {
-		slog.Error("Failed to update last_event_at", "url", link.URL, "error", err)
-	}
 	err = s.uc.UpdateLastChecked(ctx, link.URL, time.Now())
 	if err != nil {
 		slog.Error("Failed to update last_checked_at", "url", link.URL, "error", err)

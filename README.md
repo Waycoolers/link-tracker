@@ -21,6 +21,7 @@
     BATCH_SIZE=50
     WORKERS_COUNT=5
     ACCESS_TYPE=желаемый тип (SQL или ORM)
+    SENDER=(kafka или http)
     
     GH_TOKEN=ваш_токен
     SO_TOKEN=ваш_токен
@@ -35,7 +36,7 @@
     DB_NAME=название_бд
 
     KAFKA_UI_PORT=8082
-    KAFKA_BROKERS=localhost:9092
+    KAFKA_BROKERS=kafka1:9092,kafka2:9093,kafka3:9094
     KAFKA_TOPIC=link-updates
     
     PRODUCER_BATCH_SIZE=100
@@ -53,7 +54,7 @@
 
 
 
-   Ура, бот запущен!
+Ура, бот запущен!
 
 
 ## Тестирование
