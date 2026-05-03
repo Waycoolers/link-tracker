@@ -2,6 +2,7 @@ package cache
 
 import (
 	"context"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -11,8 +12,10 @@ import (
 )
 
 type Valkey struct {
-	c   valkey.Client
-	ttl time.Duration
+	c      valkey.Client
+	ttl    time.Duration
+	useCSC bool
+	cscTTL time.Duration
 }
 
 func New(cfg *config.CacheConfig) (domain.CacheDB, error) {
@@ -22,14 +25,27 @@ func New(cfg *config.CacheConfig) (domain.CacheDB, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Valkey{
+
+	v := &Valkey{
 		c:   client,
 		ttl: cfg.CacheTTL,
-	}, nil
+	}
+	if cfg.UseCSC {
+		v.useCSC = true
+		v.cscTTL = cfg.CSCTTL
+	}
+	return v, nil
 }
 
 func (v *Valkey) Get(ctx context.Context, key string) (string, error) {
-	resp := v.c.Do(ctx, v.c.B().Get().Key(key).Build())
+	var resp valkey.ValkeyResult
+	if v.useCSC {
+		slog.Info("Using CSC")
+		resp = v.c.DoCache(ctx, v.c.B().Get().Key(key).Cache(), v.cscTTL)
+	} else {
+		slog.Info("Using default")
+		resp = v.c.Do(ctx, v.c.B().Get().Key(key).Build())
+	}
 	if resp.Error() != nil {
 		if valkey.IsValkeyNil(resp.Error()) {
 			return "", nil

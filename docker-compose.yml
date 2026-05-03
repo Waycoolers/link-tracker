@@ -47,6 +47,8 @@ services:
       PRODUCER_BATCH_TIMEOUT: ${PRODUCER_BATCH_TIMEOUT}
       CACHE_ADDRS: ${CACHE_ADDRS}
       CACHE_TTL: ${CACHE_TTL}
+      CSC: ${CSC}
+      CSC_TTL: ${CSC_TTL}
     depends_on:
       db:
         condition: service_healthy

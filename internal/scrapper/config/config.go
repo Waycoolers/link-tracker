@@ -42,6 +42,8 @@ type DatabaseConfig struct {
 type CacheConfig struct {
 	Addr     string
 	CacheTTL time.Duration
+	UseCSC   bool
+	CSCTTL   time.Duration
 }
 
 type Tokens struct {
@@ -263,8 +265,31 @@ func loadCacheConfig() (*CacheConfig, error) {
 		return nil, err
 	}
 
+	csc := os.Getenv("CSC")
+	var useCSC bool
+	if csc == "true" {
+		useCSC = true
+	} else if csc == "false" {
+		useCSC = false
+	} else {
+		slog.Warn("not found CSC")
+		useCSC = false
+	}
+
+	cscTTL := os.Getenv("CSC_TTL")
+	if cscTTL == "" {
+		cscTTL = "60"
+		slog.Warn("not found CSC_TTL")
+	}
+	intCSCTTL, err := strconv.Atoi(cscTTL)
+	if err != nil {
+		return nil, err
+	}
+
 	return &CacheConfig{
 		Addr:     addr,
 		CacheTTL: time.Duration(intCacheTTL) * time.Second,
+		UseCSC:   useCSC,
+		CSCTTL:   time.Duration(intCSCTTL) * time.Second,
 	}, nil
 }
