@@ -46,8 +46,8 @@
     CONSUMER_GROUP=bot-group
     KAFKA_DLQ_TOPIC=link-updates-dlq
    
-    VALKEY_ADDRS=valkey-node-0:6379,valkey-node-1:6379,valkey-node-2:6379
-    VALKEY_CACHE_TTL=300
+    CACHE_ADDRS=valkey-node-0:6379,valkey-node-1:6379,valkey-node-2:6379
+    CACHE_TTL=300
    ```
 
 2. **Запустить docker контейнеры** – в корне проекта выполнить команду:

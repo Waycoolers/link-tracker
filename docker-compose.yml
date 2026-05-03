@@ -45,7 +45,8 @@ services:
       KAFKA_TOPIC: ${KAFKA_TOPIC}
       PRODUCER_BATCH_SIZE: ${PRODUCER_BATCH_SIZE}
       PRODUCER_BATCH_TIMEOUT: ${PRODUCER_BATCH_TIMEOUT}
-      VALKEY_ADDRS: ${VALKEY_ADDRS}
+      CACHE_ADDRS: ${CACHE_ADDRS}
+      CACHE_TTL: ${CACHE_TTL}
     depends_on:
       db:
         condition: service_healthy
@@ -241,7 +242,7 @@ services:
     networks:
       - link-tracker-net
     ports:
-      - "6379:6379"
+      - "16379:6379"
     restart: unless-stopped
     healthcheck:
       test: [ "CMD-SHELL", "valkey-cli ping || exit 1" ]
@@ -261,7 +262,7 @@ services:
     networks:
       - link-tracker-net
     ports:
-      - "6380:6379"
+      - "16380:6379"
     restart: unless-stopped
     healthcheck:
       test: [ "CMD-SHELL", "valkey-cli ping || exit 1" ]
@@ -281,7 +282,7 @@ services:
     networks:
       - link-tracker-net
     ports:
-      - "6381:6379"
+      - "16381:6379"
     restart: unless-stopped
     healthcheck:
       test: [ "CMD-SHELL", "valkey-cli ping || exit 1" ]

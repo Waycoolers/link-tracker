@@ -36,7 +36,11 @@ func (v *Valkey) Get(ctx context.Context, key string) (string, error) {
 		}
 		return "", resp.Error()
 	}
-	return resp.String(), nil
+	respString, err := resp.ToString()
+	if err != nil {
+		return "", err
+	}
+	return respString, nil
 }
 
 func (v *Valkey) Put(ctx context.Context, key string, val string) error {
