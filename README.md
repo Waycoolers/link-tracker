@@ -48,6 +48,8 @@
    
     CACHE_ADDRS=valkey-node-0:6379,valkey-node-1:6379,valkey-node-2:6379
     CACHE_TTL=300
+    CSC=true
+    CSC_TTL=60
    ```
 
 2. **Запустить docker контейнеры** – в корне проекта выполнить команду:
