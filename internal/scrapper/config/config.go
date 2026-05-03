@@ -14,7 +14,7 @@ type Config struct {
 	Scrapper        *ScrapperConfig
 	DB              *DatabaseConfig
 	Kafka           *kafka.ProducerConfig
-	Valkey          *ValkeyConfig
+	Cache           *CacheConfig
 	LogLevel        string
 	ShutdownTimeout time.Duration
 	Tokens          *Tokens
@@ -39,9 +39,9 @@ type DatabaseConfig struct {
 	AccessType string
 }
 
-type ValkeyConfig struct {
-	ValkeyAddr     string
-	ValkeyCacheTTL time.Duration
+type CacheConfig struct {
+	Addr     string
+	CacheTTL time.Duration
 }
 
 type Tokens struct {
@@ -90,7 +90,7 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 
-	valkey, err := loadValkeyConfig()
+	cache, err := loadCacheConfig()
 	if err != nil {
 		return nil, err
 	}
@@ -98,7 +98,7 @@ func Load() (*Config, error) {
 	cfg := Config{
 		Scrapper:        scrapper,
 		DB:              dbConfig,
-		Valkey:          valkey,
+		Cache:           cache,
 		LogLevel:        logLevel,
 		ShutdownTimeout: time.Duration(intShutdownTimeout) * time.Second,
 		Tokens:          tokens,
@@ -247,24 +247,24 @@ func loadTokens() (*Tokens, error) {
 	}, nil
 }
 
-func loadValkeyConfig() (*ValkeyConfig, error) {
-	addr := os.Getenv("VALKEY_ADDRS")
+func loadCacheConfig() (*CacheConfig, error) {
+	addr := os.Getenv("CACHE_ADDRS")
 	if addr == "" {
 		addr = "localhost:6379"
-		slog.Warn("not found VALKEY_ADDRS")
+		slog.Warn("not found CACHE_ADDRS")
 	}
-	cacheTTL := os.Getenv("VALKEY_CACHE_TTL")
+	cacheTTL := os.Getenv("CACHE_TTL")
 	if cacheTTL == "" {
 		cacheTTL = "300"
-		slog.Warn("not found VALKEY_CACHE_TTL")
+		slog.Warn("not found CACHE_TTL")
 	}
 	intCacheTTL, err := strconv.Atoi(cacheTTL)
 	if err != nil {
 		return nil, err
 	}
 
-	return &ValkeyConfig{
-		ValkeyAddr:     addr,
-		ValkeyCacheTTL: time.Duration(intCacheTTL) * time.Second,
+	return &CacheConfig{
+		Addr:     addr,
+		CacheTTL: time.Duration(intCacheTTL) * time.Second,
 	}, nil
 }

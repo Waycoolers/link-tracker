@@ -1,0 +1,50 @@
+package cache
+
+import (
+	"context"
+	"strings"
+	"time"
+
+	"github.com/valkey-io/valkey-go"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/config"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/domain"
+)
+
+type Valkey struct {
+	c   valkey.Client
+	ttl time.Duration
+}
+
+func New(cfg *config.CacheConfig) (domain.CacheDB, error) {
+	addr := strings.Split(cfg.Addr, ",")
+
+	client, err := valkey.NewClient(valkey.ClientOption{InitAddress: addr})
+	if err != nil {
+		return nil, err
+	}
+	return &Valkey{
+		c:   client,
+		ttl: cfg.CacheTTL,
+	}, nil
+}
+
+func (v *Valkey) Get(ctx context.Context, key string) (string, error) {
+	resp := v.c.Do(ctx, v.c.B().Get().Key(key).Build())
+	if resp.Error() != nil {
+		if valkey.IsValkeyNil(resp.Error()) {
+			return "", nil
+		}
+		return "", resp.Error()
+	}
+	return resp.String(), nil
+}
+
+func (v *Valkey) Put(ctx context.Context, key string, val string) error {
+	cmd := v.c.B().Set().Key(key).Value(val).Ex(v.ttl).Build()
+	return v.c.Do(ctx, cmd).Error()
+}
+
+func (v *Valkey) Delete(ctx context.Context, key string) error {
+	cmd := v.c.B().Del().Key(key).Build()
+	return v.c.Do(ctx, cmd).Error()
+}
