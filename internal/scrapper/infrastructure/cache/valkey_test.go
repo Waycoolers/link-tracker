@@ -2,6 +2,7 @@ package cache_test
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -131,5 +132,60 @@ func TestValkeyGetAfterTTL(t *testing.T) {
 
 	if newValue != "" {
 		t.Errorf("got %q, want empty", newValue)
+	}
+}
+
+func TestValkeyDataFormat(t *testing.T) {
+	f := prepare(t)
+	defer f.cleanup()
+
+	key := "test:123"
+	resp := struct {
+		Links []domain.LinkResponse `json:"links"`
+		Size  int                   `json:"size"`
+	}{
+		Links: []domain.LinkResponse{
+			{
+				ID:      0,
+				URL:     "https://github.com/Repo/Test",
+				Tags:    []string{"test", "1"},
+				Filters: nil,
+			},
+		},
+		Size: 1,
+	}
+	expectedJson, err := json.Marshal(resp)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = f.cache.Put(f.ctx, key, string(expectedJson))
+	if err != nil {
+		t.Fatal(err)
+	}
+	newValue, err := f.cache.Get(f.ctx, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var parsed struct {
+		Links []domain.LinkResponse `json:"links"`
+		Size  int                   `json:"size"`
+	}
+	err = json.Unmarshal([]byte(newValue), &parsed)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if resp.Size != parsed.Size {
+		t.Errorf("got %d, want %d", resp.Size, parsed.Size)
+	}
+	if resp.Links[0].ID != parsed.Links[0].ID {
+		t.Errorf("got %d, want %d", resp.Links[0].ID, parsed.Links[0].ID)
+	}
+	if resp.Links[0].URL != parsed.Links[0].URL {
+		t.Errorf("got %s, want %s", resp.Links[0].URL, parsed.Links[0].URL)
+	}
+	if resp.Links[0].Tags[0] != parsed.Links[0].Tags[0] {
+		t.Errorf("got %s, want %s", resp.Links[0].Tags[0], parsed.Links[0].Tags[0])
 	}
 }

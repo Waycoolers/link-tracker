@@ -38,7 +38,6 @@ func (h *Handler) LinksHandler(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) getLinks(w http.ResponseWriter, r *http.Request, chatID int64) {
 	key := fmt.Sprintf("list:%d", chatID)
 	cachedLinks, err := h.cache.Get(r.Context(), key)
-	slog.Info("DEBUG", "value", cachedLinks, "err", err)
 	if err == nil && cachedLinks != "" {
 		w.Header().Set("Content-Type", "application/json")
 		_, err = w.Write([]byte(cachedLinks))
@@ -48,7 +47,6 @@ func (h *Handler) getLinks(w http.ResponseWriter, r *http.Request, chatID int64)
 		return
 	}
 
-	slog.Info("DEBUG", "value", "Обратились к бд")
 	links, err := h.uc.GetLinks(r.Context(), chatID)
 	if err != nil {
 		if errors.Is(err, domain.ErrChatNotFound) {
