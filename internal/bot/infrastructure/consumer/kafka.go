@@ -60,7 +60,15 @@ func (c *KafkaConsumer) Run(ctx context.Context) {
 		var update domain.LinkUpdate
 		err = json.Unmarshal(msg.Value, &update)
 		if err != nil {
-			slog.Error("Unmarshal failed", "error", err)
+			slog.Error("Unmarshal failed, sending to DLQ immediately", "error", err)
+			c.sendToDLQ(ctx, msg)
+			_ = c.reader.CommitMessages(ctx, msg)
+			continue
+		}
+
+		err = c.validateUpdate(&update)
+		if err != nil {
+			slog.Error("Validation failed, sending to DLQ immediately", "error", err)
 			c.sendToDLQ(ctx, msg)
 			_ = c.reader.CommitMessages(ctx, msg)
 			continue
@@ -69,21 +77,12 @@ func (c *KafkaConsumer) Run(ctx context.Context) {
 		success := false
 		var lastErr error
 		for attempt := 1; attempt <= c.cfg.MaxRetries; attempt++ {
-			lastErr = nil
-			allSent := true
-			for _, chatID := range update.TgChatIds {
-				text := fmt.Sprintf("Обновление по ссылке %s:\n%s", update.URL, update.Description)
-				err = c.bot.BotClient.SendMessage(chatID, text)
-				if err != nil {
-					slog.Error("Send message failed", "error", err, "chatID", chatID)
-					lastErr = err
-					allSent = false
-				}
-			}
-			if allSent {
+			lastErr = c.processUpdate(&update)
+			if lastErr == nil {
 				success = true
 				break
 			}
+			slog.Error("Send message failed", "error", lastErr, "attempt", attempt)
 			if attempt < c.cfg.MaxRetries {
 				time.Sleep(c.cfg.RetryInterval)
 			}
@@ -124,4 +123,24 @@ func (c *KafkaConsumer) sendToDLQ(ctx context.Context, originalMsg kafka.Message
 	if err != nil {
 		slog.Error("Failed to write to DLQ", "error", err)
 	}
+}
+
+func (c *KafkaConsumer) validateUpdate(update *domain.LinkUpdate) error {
+	if update.URL == "" {
+		return fmt.Errorf("validation error: empty URL")
+	}
+	if len(update.TgChatIds) == 0 {
+		return fmt.Errorf("validation error: no TgChatIds")
+	}
+	return nil
+}
+
+func (c *KafkaConsumer) processUpdate(update *domain.LinkUpdate) error {
+	for _, chatID := range update.TgChatIds {
+		text := fmt.Sprintf("Обновление по ссылке %s:\n%s", update.URL, update.Description)
+		if err := c.bot.BotClient.SendMessage(chatID, text); err != nil {
+			return err
+		}
+	}
+	return nil
 }
