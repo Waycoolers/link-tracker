@@ -7,14 +7,17 @@ import (
 	"time"
 
 	"github.com/joho/godotenv"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/kafka"
 )
 
 type Config struct {
 	Scrapper        *ScrapperConfig
 	DB              *DatabaseConfig
+	Kafka           *kafka.ProducerConfig
 	LogLevel        string
 	ShutdownTimeout time.Duration
 	Tokens          *Tokens
+	SenderType      string
 }
 
 type ScrapperConfig struct {
@@ -60,6 +63,12 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 
+	sender := os.Getenv("SENDER")
+	if sender == "" {
+		sender = "kafka"
+		slog.Warn("not found SENDER")
+	}
+
 	scrapper, err := loadScrapperConfig()
 	if err != nil {
 		return nil, err
@@ -75,13 +84,24 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 
-	return &Config{
+	cfg := Config{
 		Scrapper:        scrapper,
 		DB:              dbConfig,
 		LogLevel:        logLevel,
 		ShutdownTimeout: time.Duration(intShutdownTimeout) * time.Second,
 		Tokens:          tokens,
-	}, nil
+		SenderType:      sender,
+	}
+
+	if sender == "kafka" {
+		kafkaCfg, err := kafka.LoadProducerConfig()
+		if err != nil {
+			return nil, err
+		}
+		cfg.Kafka = kafkaCfg
+	}
+
+	return &cfg, nil
 }
 
 func loadScrapperConfig() (*ScrapperConfig, error) {

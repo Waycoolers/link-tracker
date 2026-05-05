@@ -21,6 +21,7 @@
     BATCH_SIZE=50
     WORKERS_COUNT=5
     ACCESS_TYPE=желаемый тип (SQL или ORM)
+    SENDER=(kafka или http)
     
     GH_TOKEN=ваш_токен
     SO_TOKEN=ваш_токен
@@ -34,6 +35,16 @@
     DB_PASSWORD=пароль_бд
     DB_NAME=название_бд
 
+    KAFKA_UI_PORT=8082
+    KAFKA_BROKERS=kafka1:9092,kafka2:9093,kafka3:9094
+    KAFKA_TOPIC=link-updates
+    
+    PRODUCER_BATCH_SIZE=100
+    PRODUCER_BATCH_TIMEOUT=10
+    CONSUMER_MAX_RETRIES=5
+    CONSUMER_RETRY_INTERVAL=3
+    CONSUMER_GROUP=bot-group
+    KAFKA_DLQ_TOPIC=link-updates-dlq
    ```
 
 2. **Запустить docker контейнеры** – в корне проекта выполнить команду:
@@ -43,7 +54,7 @@
 
 
 
-   Ура, бот запущен!
+Ура, бот запущен!
 
 
 ## Тестирование

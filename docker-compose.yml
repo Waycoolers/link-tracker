@@ -1,7 +1,6 @@
 services:
   db:
     image: postgres:15-alpine
-    container_name: link-tracker
     environment:
       POSTGRES_USER: ${DB_USER}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
@@ -23,7 +22,6 @@ services:
     build:
       context: .
       dockerfile: cmd/scrapper/Dockerfile
-    container_name: link-tracker_scrapper
     ports:
       - "${SCRAPPER_PORT}:${SCRAPPER_PORT}"
     environment:
@@ -41,8 +39,16 @@ services:
       HTTP_TIMEOUT: ${HTTP_TIMEOUT}
       LOG_LEVEL: ${LOG_LEVEL}
       SHUTDOWN_TIMEOUT: ${SHUTDOWN_TIMEOUT}
+      BATCH_SIZE: ${BATCH_SIZE}
+      SENDER: ${SENDER}
+      KAFKA_BROKERS: kafka1:9092,kafka2:9093,kafka3:9094
+      KAFKA_TOPIC: ${KAFKA_TOPIC}
+      PRODUCER_BATCH_SIZE: ${PRODUCER_BATCH_SIZE}
+      PRODUCER_BATCH_TIMEOUT: ${PRODUCER_BATCH_TIMEOUT}
     depends_on:
       db:
+        condition: service_healthy
+      kafka1:
         condition: service_healthy
     restart: unless-stopped
     networks:
@@ -52,7 +58,6 @@ services:
     build:
       context: .
       dockerfile: cmd/bot/Dockerfile
-    container_name: link-tracker-bot
     ports:
       - "${BOT_SERVER_PORT}:${BOT_SERVER_PORT}"
     environment:
@@ -64,9 +69,160 @@ services:
       LOG_LEVEL: ${LOG_LEVEL}
       HTTP_TIMEOUT: ${HTTP_TIMEOUT}
       SHUTDOWN_TIMEOUT: ${SHUTDOWN_TIMEOUT}
+      SENDER: ${SENDER}
+      KAFKA_BROKERS: kafka1:9092,kafka2:9093,kafka3:9094
+      KAFKA_TOPIC: ${KAFKA_TOPIC}
+      CONSUMER_GROUP: ${CONSUMER_GROUP}
+      KAFKA_DLQ_TOPIC: ${KAFKA_DLQ_TOPIC}
+      CONSUMER_MAX_RETRIES: ${CONSUMER_MAX_RETRIES}
+      CONSUMER_RETRY_INTERVAL: ${CONSUMER_RETRY_INTERVAL}
     depends_on:
       scrapper:
         condition: service_started
+      kafka1:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - link-tracker-net
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.3.2
+    hostname: zookeeper
+    ports:
+      - "2181:2181"
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_SERVER_ID: 1
+      ZOOKEEPER_SERVERS: zookeeper:2888:3888
+    restart: unless-stopped
+    networks:
+      - link-tracker-net
+    volumes:
+      - zookeeper_data:/var/lib/zookeeper/data
+      - zookeeper_log:/var/lib/zookeeper/log
+    command: >
+      sh -c "
+      rm -rf /var/lib/zookeeper/data/* /var/lib/zookeeper/log/* &&
+      /etc/confluent/docker/run
+      "
+
+  kafka1:
+    image: confluentinc/cp-kafka:7.3.2
+    hostname: kafka1
+    ports:
+      - "19092:19092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: "zookeeper:2181"
+      KAFKA_LISTENERS: INTERNAL://0.0.0.0:9092,EXTERNAL://0.0.0.0:19092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka1:9092,EXTERNAL://localhost:19092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_LOG4J_LOGGERS: "kafka.controller=INFO,kafka.producer.async.DefaultEventHandler=INFO,state.change.logger=INFO"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_DELETE_TOPIC_ENABLE: "true"
+      KAFKA_LOG_RETENTION_HOURS: 168
+    volumes:
+      - kafka_data1:/var/lib/kafka/data
+    depends_on:
+      - zookeeper
+    healthcheck:
+      test: [ "CMD-SHELL", "kafka-broker-api-versions --bootstrap-server localhost:9092 || exit 1" ]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+    restart: unless-stopped
+    networks:
+      - link-tracker-net
+    command: >
+      sh -c "
+      rm -rf /var/lib/kafka/data/* &&
+      /etc/confluent/docker/run
+      "
+
+  kafka2:
+    image: confluentinc/cp-kafka:7.3.2
+    hostname: kafka2
+    ports:
+      - "19093:19093"
+    environment:
+      KAFKA_BROKER_ID: 2
+      KAFKA_ZOOKEEPER_CONNECT: "zookeeper:2181"
+      KAFKA_LISTENERS: INTERNAL://0.0.0.0:9093,EXTERNAL://0.0.0.0:19093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka2:9093,EXTERNAL://localhost:19093
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_LOG4J_LOGGERS: "kafka.controller=INFO,kafka.producer.async.DefaultEventHandler=INFO,state.change.logger=INFO"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_DELETE_TOPIC_ENABLE: "true"
+      KAFKA_LOG_RETENTION_HOURS: 168
+    volumes:
+      - kafka_data2:/var/lib/kafka/data
+    depends_on:
+      - zookeeper
+    healthcheck:
+      test: [ "CMD-SHELL", "kafka-broker-api-versions --bootstrap-server localhost:9093 || exit 1" ]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+    restart: unless-stopped
+    networks:
+      - link-tracker-net
+    command: >
+      sh -c "
+      rm -rf /var/lib/kafka/data/* &&
+      /etc/confluent/docker/run
+      "
+
+  kafka3:
+    image: confluentinc/cp-kafka:7.3.2
+    hostname: kafka3
+    ports:
+      - "19094:19094"
+    environment:
+      KAFKA_BROKER_ID: 3
+      KAFKA_ZOOKEEPER_CONNECT: "zookeeper:2181"
+      KAFKA_LISTENERS: INTERNAL://0.0.0.0:9094,EXTERNAL://0.0.0.0:19094
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka3:9094,EXTERNAL://localhost:19094
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_LOG4J_LOGGERS: "kafka.controller=INFO,kafka.producer.async.DefaultEventHandler=INFO,state.change.logger=INFO"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_DELETE_TOPIC_ENABLE: "true"
+      KAFKA_LOG_RETENTION_HOURS: 168
+    volumes:
+      - kafka_data3:/var/lib/kafka/data
+    depends_on:
+      - zookeeper
+    healthcheck:
+      test: [ "CMD-SHELL", "kafka-broker-api-versions --bootstrap-server localhost:9094 || exit 1" ]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+    restart: unless-stopped
+    networks:
+      - link-tracker-net
+    command: >
+      sh -c "
+      rm -rf /var/lib/kafka/data/* &&
+      /etc/confluent/docker/run
+      "
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    ports:
+      - "${KAFKA_UI_PORT}:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka1:9092,kafka2:9093,kafka3:9094
+    depends_on:
+      - zookeeper
+      - kafka1
+      - kafka2
+      - kafka3
     restart: unless-stopped
     networks:
       - link-tracker-net
@@ -74,6 +230,11 @@ services:
 volumes:
   pg-data:
     name: link_tracker_pg_data
+  kafka_data1:
+  kafka_data2:
+  kafka_data3:
+  zookeeper_data:
+  zookeeper_log:
 
 networks:
   link-tracker-net:
