@@ -402,7 +402,7 @@ type mockSender1 struct {
 	isUsed bool
 }
 
-func (s *mockSender1) SendUpdate(ctx context.Context, update domain.LinkUpdate) error {
+func (s *mockSender1) SendUpdate(_ context.Context, _ domain.LinkUpdate) error {
 	s.isUsed = true
 	return fmt.Errorf("error")
 }
@@ -411,7 +411,7 @@ type mockSender2 struct {
 	isUsed bool
 }
 
-func (s *mockSender2) SendUpdate(ctx context.Context, update domain.LinkUpdate) error {
+func (s *mockSender2) SendUpdate(_ context.Context, _ domain.LinkUpdate) error {
 	s.isUsed = true
 	return nil
 }
