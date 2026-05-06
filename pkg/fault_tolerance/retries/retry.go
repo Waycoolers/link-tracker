@@ -28,6 +28,7 @@ func DoWithRetry(ctx context.Context, client *http.Client, req *http.Request, cf
 		},
 		retry.Attempts(uint(cfg.RetriesCount)),
 		retry.Delay(cfg.RetriesDelay),
+		retry.DelayType(retry.BackOffDelay),
 		retry.Context(ctx),
 		retry.LastErrorOnly(true),
 	)
