@@ -16,12 +16,24 @@
     SCRAPPER_PORT=8080
     SCRAPPER_URL=http://scrapper:8080
     CHECK_INTERVAL=30
+   
     HTTP_TIMEOUT=10
+    RETRIES_COUNT=5
+    RETRIES_DELAY=1
+    RETRIES_STATUSES=500,502,503,504
+    CB_NAME="Circuit breaker"
+    CB_MAX_REQUESTS=10
+    CB_INTERVAL=5
+    CB_TIMEOUT=5
+    CB_MINIMUM_REQUIRED_CALLS=5
+    CB_FAILURE_RATE_THRESHOLD=0.5
+    RL_FREQUENCY=10
+    RL_BURST=20
     
     BATCH_SIZE=50
     WORKERS_COUNT=5
     ACCESS_TYPE=желаемый тип (SQL или ORM)
-    SENDER=(kafka или http)
+    SENDER=(kafka, http или fallback)
     
     GH_TOKEN=ваш_токен
     SO_TOKEN=ваш_токен
