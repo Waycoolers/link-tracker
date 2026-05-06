@@ -53,8 +53,8 @@ func main() {
 		os.Exit(1)
 	}
 
-	ghClient := github.NewClient(cfg.Tokens.GHToken, cfg.Scrapper.HTTPTimeout)
-	soClient := stackoverflow.NewClient(cfg.Tokens.SOToken, cfg.Scrapper.HTTPTimeout)
+	ghClient := github.NewClient(cfg.Tokens.GHToken, cfg.Scrapper.FaultTolerance)
+	soClient := stackoverflow.NewClient(cfg.Tokens.SOToken, cfg.Scrapper.FaultTolerance)
 	uc := usecases.New(database.Repos.ChatRepo, database.Repos.LinkRepo, ghClient, soClient)
 	handler := handlers.New(uc, cacheDB)
 
@@ -64,13 +64,21 @@ func main() {
 	var snd domain.UpdateSender
 	switch cfg.SenderType {
 	case "http":
-		snd = sender.NewHTTPSender(cfg.Scrapper.BotURL)
+		snd = sender.NewHTTPSender(cfg.Scrapper.BotURL, cfg.Scrapper.FaultTolerance)
 	case "kafka":
 		err = kafka.EnsureTopic(cfg.Kafka.Brokers, cfg.Kafka.Topic, 3, 3)
 		if err != nil {
 			slog.Error("Failed to ensure topic", "error", err)
 		}
 		snd = sender.NewKafkaSender(cfg.Kafka)
+	case "fallback":
+		err = kafka.EnsureTopic(cfg.Kafka.Brokers, cfg.Kafka.Topic, 3, 3)
+		if err != nil {
+			slog.Error("Failed to ensure topic", "error", err)
+		}
+		kafkaSnd := sender.NewKafkaSender(cfg.Kafka)
+		HTTPSnd := sender.NewHTTPSender(cfg.Scrapper.BotURL, cfg.Scrapper.FaultTolerance)
+		snd = sender.NewFallbackSender(HTTPSnd, kafkaSnd)
 	default:
 		slog.Error("Unknown sender type", "type", cfg.SenderType)
 		os.Exit(1)

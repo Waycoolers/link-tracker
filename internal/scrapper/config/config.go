@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/joho/godotenv"
+	ftconfig "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/fault_tolerance/config"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/kafka"
 )
 
@@ -22,12 +23,12 @@ type Config struct {
 }
 
 type ScrapperConfig struct {
-	ServerPort    int
-	BotURL        string
-	CheckInterval int
-	HTTPTimeout   time.Duration
-	BatchSize     int
-	WorkersCount  int
+	ServerPort     int
+	BotURL         string
+	CheckInterval  int
+	BatchSize      int
+	WorkersCount   int
+	FaultTolerance *ftconfig.Config
 }
 
 type DatabaseConfig struct {
@@ -107,7 +108,7 @@ func Load() (*Config, error) {
 		SenderType:      sender,
 	}
 
-	if sender == "kafka" {
+	if sender == "kafka" || sender == "fallback" {
 		kafkaCfg, err := kafka.LoadProducerConfig()
 		if err != nil {
 			return nil, err
@@ -137,12 +138,6 @@ func loadScrapperConfig() (*ScrapperConfig, error) {
 		slog.Warn("not found CHECK_INTERVAL")
 	}
 
-	httpTimeout := os.Getenv("HTTP_TIMEOUT")
-	if httpTimeout == "" {
-		httpTimeout = "10"
-		slog.Warn("not found HTTP_TIMEOUT")
-	}
-
 	batchSize := os.Getenv("BATCH_SIZE")
 	if batchSize == "" {
 		batchSize = "100"
@@ -164,11 +159,6 @@ func loadScrapperConfig() (*ScrapperConfig, error) {
 		slog.Error("failed to convert CHECK_INTERVAL to int")
 		return nil, err
 	}
-	intHTTPTimeout, err := strconv.Atoi(httpTimeout)
-	if err != nil {
-		slog.Error("failed to convert HTTP_TIMEOUT to int")
-		return nil, err
-	}
 	intBatchSize, err := strconv.Atoi(batchSize)
 	if err != nil {
 		slog.Error("failed to convert BATCH_SIZE to int")
@@ -180,13 +170,19 @@ func loadScrapperConfig() (*ScrapperConfig, error) {
 		return nil, err
 	}
 
+	ft, err := ftconfig.Load()
+	if err != nil {
+		slog.Error("failed to load fault tolerance config")
+		return nil, err
+	}
+
 	return &ScrapperConfig{
-		ServerPort:    intServerPort,
-		BotURL:        botURL,
-		CheckInterval: intCheckInterval,
-		HTTPTimeout:   time.Duration(intHTTPTimeout) * time.Second,
-		BatchSize:     intBatchSize,
-		WorkersCount:  intWorkersCount,
+		ServerPort:     intServerPort,
+		BotURL:         botURL,
+		CheckInterval:  intCheckInterval,
+		BatchSize:      intBatchSize,
+		WorkersCount:   intWorkersCount,
+		FaultTolerance: ft,
 	}, nil
 }
 

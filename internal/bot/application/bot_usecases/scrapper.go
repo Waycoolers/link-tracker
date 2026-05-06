@@ -15,12 +15,12 @@ func newScrapperUseCase(userRepo domain.UserRepo, scrapperClient domain.Scrapper
 	return &scrapperUseCase{userRepo: userRepo, scrapperClient: scrapperClient}, nil
 }
 
-func (uc *scrapperUseCase) AddLink(_ context.Context, chatID int64, link string, tags []string, filters []string) error {
-	return uc.scrapperClient.AddLink(chatID, link, tags, filters)
+func (uc *scrapperUseCase) AddLink(ctx context.Context, chatID int64, link string, tags []string, filters []string) error {
+	return uc.scrapperClient.AddLink(ctx, chatID, link, tags, filters)
 }
 
-func (uc *scrapperUseCase) UntrackLink(_ context.Context, chatID int64, link string) error {
-	return uc.scrapperClient.RemoveLink(chatID, link)
+func (uc *scrapperUseCase) UntrackLink(ctx context.Context, chatID int64, link string) error {
+	return uc.scrapperClient.RemoveLink(ctx, chatID, link)
 }
 
 func (uc *scrapperUseCase) RegisterChatID(ctx context.Context, userID int64, chatID int64, name string, username string) error {
@@ -39,13 +39,13 @@ func (uc *scrapperUseCase) RegisterChatID(ctx context.Context, userID int64, cha
 		if err != nil {
 			return err
 		}
-		return uc.scrapperClient.RegisterChat(chatID)
+		return uc.scrapperClient.RegisterChat(ctx, chatID)
 	}
 	return domain.ErrChatAlreadyExists
 }
 
-func (uc *scrapperUseCase) GetLinks(_ context.Context, chatID int64) ([]domain.LinkResponse, error) {
-	links, err := uc.scrapperClient.GetLinks(chatID)
+func (uc *scrapperUseCase) GetLinks(ctx context.Context, chatID int64) ([]domain.LinkResponse, error) {
+	links, err := uc.scrapperClient.GetLinks(ctx, chatID)
 	if err != nil {
 		return nil, err
 	}

@@ -37,7 +37,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	scrapperClient, err := scrapper_client.NewScrapperClient(cfg)
+	scrapperClient, err := scrapper_client.NewScrapperClient(cfg.Scrapper)
 	if err != nil {
 		slog.Error("Failed to create scrapper client", "error", err)
 		os.Exit(1)
@@ -91,6 +91,34 @@ func main() {
 			}
 		}(s, ctx)
 	case "kafka":
+		err = kafka.EnsureTopic(cfg.Kafka.Brokers, cfg.Kafka.DLQTopic, 3, 3)
+		if err != nil {
+			slog.Error("Error creating Kafka DLQTopic", "error", err)
+		}
+
+		cons := consumer.NewKafkaConsumer(cfg.Kafka, b)
+		slog.Info("Starting Kafka consumer")
+		go cons.Run(ctx)
+	case "fallback":
+		// Starting http
+		s, err := server.New(b, cfg)
+		if err != nil {
+			slog.Error("Error creating HTTP server", "error", err)
+			os.Exit(1)
+		}
+		slog.Info("Starting HTTP server")
+		s.Run()
+		defer func(s *server.HTTPServer, ctx context.Context) {
+			slog.Info("Stopping HTTP server...")
+			shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
+			defer cancel()
+			err = s.Shutdown(shutdownCtx)
+			if err != nil {
+				slog.Error("HTTP server shutdown error", "error", err)
+			}
+		}(s, ctx)
+
+		// Starting kafka
 		err = kafka.EnsureTopic(cfg.Kafka.Brokers, cfg.Kafka.DLQTopic, 3, 3)
 		if err != nil {
 			slog.Error("Error creating Kafka DLQTopic", "error", err)

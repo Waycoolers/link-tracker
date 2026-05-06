@@ -25,6 +25,7 @@ import (
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/infrastructure/sender"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/scheduler"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/testhelpers"
+	ftconfig "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/fault_tolerance/config"
 )
 
 func prepareIntegration(t *testing.T, accessType string, ghHandler http.HandlerFunc, soHandler http.HandlerFunc) *testFixture {
@@ -99,18 +100,39 @@ func prepareIntegration(t *testing.T, accessType string, ghHandler http.HandlerF
 			_, _ = w.Write([]byte(`{"items":[]}`))
 		}
 	}))
-
-	ghClient := github.NewClientWithBaseUrl(fixture.ghServer.URL, "", 5*time.Second)
-	soClient := stackoverflow.NewClientWithBaseUrl(fixture.soServer.URL, "", 5*time.Second)
-
-	cfg := &config.ScrapperConfig{
-		BotURL:        fixture.botServer.URL,
-		CheckInterval: 1,
-		BatchSize:     3,
-		WorkersCount:  2,
+	ftCfg := &ftconfig.Config{
+		HTTPTimeout: 5 * time.Second,
+		Retry: &ftconfig.RetryConfig{
+			RetriesCount: 5,
+			RetriesDelay: 10 * time.Millisecond,
+			Retryable:    []int{500},
+		},
+		CB: &ftconfig.CBConfig{
+			Name:                 "test",
+			MaxRequests:          10,
+			Interval:             5 * time.Second,
+			Timeout:              5 * time.Second,
+			MinimumRequiredCalls: 5,
+			FailureRateThreshold: 0.5,
+		},
+		RL: &ftconfig.RLConfig{
+			Frequency: 10,
+			BurstSize: 20,
+		},
 	}
 
-	httpSender := sender.NewHTTPSender(fixture.botServer.URL)
+	ghClient := github.NewClientWithBaseUrl(fixture.ghServer.URL, "", ftCfg)
+	soClient := stackoverflow.NewClientWithBaseUrl(fixture.soServer.URL, "", ftCfg)
+
+	cfg := &config.ScrapperConfig{
+		BotURL:         fixture.botServer.URL,
+		CheckInterval:  1,
+		BatchSize:      3,
+		WorkersCount:   2,
+		FaultTolerance: ftCfg,
+	}
+
+	httpSender := sender.NewHTTPSender(fixture.botServer.URL, cfg.FaultTolerance)
 	uc := usecases.New(repo.ChatRepo, repo.LinkRepo, ghClient, soClient)
 	fixture.scheduler = scheduler.New(cfg, uc, httpSender)
 

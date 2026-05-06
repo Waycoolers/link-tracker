@@ -17,6 +17,7 @@ import (
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/infrastructure/repos/memory"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/infrastructure/sender"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/scheduler"
+	ftconfig "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/fault_tolerance/config"
 )
 
 type mockServiceClient struct {
@@ -121,15 +122,35 @@ func prepareBase(t *testing.T) *testFixture {
 
 		w.WriteHeader(http.StatusOK)
 	}))
-
+	ftCfg := &ftconfig.Config{
+		HTTPTimeout: 5 * time.Second,
+		Retry: &ftconfig.RetryConfig{
+			RetriesCount: 5,
+			RetriesDelay: 10 * time.Millisecond,
+			Retryable:    []int{500},
+		},
+		CB: &ftconfig.CBConfig{
+			Name:                 "test",
+			MaxRequests:          10,
+			Interval:             5 * time.Second,
+			Timeout:              5 * time.Second,
+			MinimumRequiredCalls: 5,
+			FailureRateThreshold: 0.5,
+		},
+		RL: &ftconfig.RLConfig{
+			Frequency: 10,
+			BurstSize: 20,
+		},
+	}
 	cfg := &config.ScrapperConfig{
-		BotURL:        fixture.botServer.URL,
-		CheckInterval: 1,
-		BatchSize:     50,
-		WorkersCount:  5,
+		BotURL:         fixture.botServer.URL,
+		CheckInterval:  1,
+		BatchSize:      50,
+		WorkersCount:   5,
+		FaultTolerance: ftCfg,
 	}
 
-	httpSender := sender.NewHTTPSender(fixture.botServer.URL)
+	httpSender := sender.NewHTTPSender(fixture.botServer.URL, cfg.FaultTolerance)
 
 	fixture.scheduler = scheduler.New(cfg, uc, httpSender)
 
