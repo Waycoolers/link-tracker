@@ -14,6 +14,7 @@ type Config struct {
 	Scrapper        *ScrapperConfig
 	DB              *DatabaseConfig
 	Kafka           *kafka.ProducerConfig
+	Cache           *CacheConfig
 	LogLevel        string
 	ShutdownTimeout time.Duration
 	Tokens          *Tokens
@@ -36,6 +37,13 @@ type DatabaseConfig struct {
 	Password   string
 	Name       string
 	AccessType string
+}
+
+type CacheConfig struct {
+	Addr     string
+	CacheTTL time.Duration
+	UseCSC   bool
+	CSCTTL   time.Duration
 }
 
 type Tokens struct {
@@ -84,9 +92,15 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 
+	cache, err := loadCacheConfig()
+	if err != nil {
+		return nil, err
+	}
+
 	cfg := Config{
 		Scrapper:        scrapper,
 		DB:              dbConfig,
+		Cache:           cache,
 		LogLevel:        logLevel,
 		ShutdownTimeout: time.Duration(intShutdownTimeout) * time.Second,
 		Tokens:          tokens,
@@ -232,5 +246,50 @@ func loadTokens() (*Tokens, error) {
 	return &Tokens{
 		GHToken: gh,
 		SOToken: so,
+	}, nil
+}
+
+func loadCacheConfig() (*CacheConfig, error) {
+	addr := os.Getenv("CACHE_ADDRS")
+	if addr == "" {
+		addr = "localhost:6379"
+		slog.Warn("not found CACHE_ADDRS")
+	}
+	cacheTTL := os.Getenv("CACHE_TTL")
+	if cacheTTL == "" {
+		cacheTTL = "300"
+		slog.Warn("not found CACHE_TTL")
+	}
+	intCacheTTL, err := strconv.Atoi(cacheTTL)
+	if err != nil {
+		return nil, err
+	}
+
+	csc := os.Getenv("CSC")
+	var useCSC bool
+	if csc == "true" {
+		useCSC = true
+	} else if csc == "false" {
+		useCSC = false
+	} else {
+		slog.Warn("not found CSC")
+		useCSC = false
+	}
+
+	cscTTL := os.Getenv("CSC_TTL")
+	if cscTTL == "" {
+		cscTTL = "60"
+		slog.Warn("not found CSC_TTL")
+	}
+	intCSCTTL, err := strconv.Atoi(cscTTL)
+	if err != nil {
+		return nil, err
+	}
+
+	return &CacheConfig{
+		Addr:     addr,
+		CacheTTL: time.Duration(intCacheTTL) * time.Second,
+		UseCSC:   useCSC,
+		CSCTTL:   time.Duration(intCSCTTL) * time.Second,
 	}, nil
 }

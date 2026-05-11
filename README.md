@@ -45,6 +45,11 @@
     CONSUMER_RETRY_INTERVAL=3
     CONSUMER_GROUP=bot-group
     KAFKA_DLQ_TOPIC=link-updates-dlq
+   
+    CACHE_ADDRS=valkey-node-0:6379,valkey-node-1:6379,valkey-node-2:6379
+    CACHE_TTL=300
+    CSC=true
+    CSC_TTL=60
    ```
 
 2. **Запустить docker контейнеры** – в корне проекта выполнить команду:
@@ -66,3 +71,16 @@
    ```
 
 По умолчанию тесты используют те же переменные окружения, что и основной бот (см. файл .env).
+
+### Результаты нагрузочных тестов
+**1. Без кэширования**
+
+![img.png](img.png)
+
+**2. С кэшированием в Valkey**
+
+![img_1.png](img_1.png)
+
+**3. С client side caching**
+
+![img_2.png](img_2.png)

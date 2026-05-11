@@ -12,6 +12,7 @@ import (
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/config"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/domain"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/handlers"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/infrastructure/cache"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/infrastructure/clients/github"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/infrastructure/clients/stackoverflow"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/infrastructure/db"
@@ -46,10 +47,16 @@ func main() {
 		os.Exit(1)
 	}
 
+	cacheDB, err := cache.New(cfg.Cache)
+	if err != nil {
+		slog.Error("Failed to create cache db", "error", err)
+		os.Exit(1)
+	}
+
 	ghClient := github.NewClient(cfg.Tokens.GHToken, cfg.Scrapper.HTTPTimeout)
 	soClient := stackoverflow.NewClient(cfg.Tokens.SOToken, cfg.Scrapper.HTTPTimeout)
 	uc := usecases.New(database.Repos.ChatRepo, database.Repos.LinkRepo, ghClient, soClient)
-	handler := handlers.New(uc)
+	handler := handlers.New(uc, cacheDB)
 
 	srv := server.New(cfg, handler)
 	srv.Run()

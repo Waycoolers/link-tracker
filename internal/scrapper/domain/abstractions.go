@@ -38,3 +38,9 @@ type ServiceClient interface {
 type UpdateSender interface {
 	SendUpdate(ctx context.Context, update LinkUpdate) error
 }
+
+type CacheDB interface {
+	Get(ctx context.Context, key string) (string, error)
+	Put(ctx context.Context, key string, val string) error
+	Delete(ctx context.Context, key string) error
+}

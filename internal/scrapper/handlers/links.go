@@ -3,6 +3,8 @@ package handlers
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
+	"log/slog"
 	"net/http"
 	"strconv"
 
@@ -34,6 +36,17 @@ func (h *Handler) LinksHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) getLinks(w http.ResponseWriter, r *http.Request, chatID int64) {
+	key := fmt.Sprintf("list:%d", chatID)
+	cachedLinks, err := h.cache.Get(r.Context(), key)
+	if err == nil && cachedLinks != "" {
+		w.Header().Set("Content-Type", "application/json")
+		_, err = w.Write([]byte(cachedLinks))
+		if err != nil {
+			slog.Error("Failed to write response", "err", err)
+		}
+		return
+	}
+
 	links, err := h.uc.GetLinks(r.Context(), chatID)
 	if err != nil {
 		if errors.Is(err, domain.ErrChatNotFound) {
@@ -43,6 +56,10 @@ func (h *Handler) getLinks(w http.ResponseWriter, r *http.Request, chatID int64)
 		}
 		return
 	}
+
+	marshalledLinks, err := json.Marshal(links)
+	_ = h.cache.Put(r.Context(), key, string(marshalledLinks))
+
 	sendJSON(w, http.StatusOK, links)
 }
 
@@ -69,6 +86,10 @@ func (h *Handler) addLink(w http.ResponseWriter, r *http.Request, chatID int64) 
 		}
 		return
 	}
+
+	key := fmt.Sprintf("list:%d", chatID)
+	_ = h.cache.Delete(r.Context(), key)
+
 	sendJSON(w, http.StatusOK, link)
 }
 
@@ -94,5 +115,9 @@ func (h *Handler) removeLink(w http.ResponseWriter, r *http.Request, chatID int6
 		}
 		return
 	}
+
+	key := fmt.Sprintf("list:%d", chatID)
+	_ = h.cache.Delete(r.Context(), key)
+
 	sendJSON(w, http.StatusOK, link)
 }

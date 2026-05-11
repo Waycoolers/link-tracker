@@ -10,11 +10,12 @@ import (
 )
 
 type Handler struct {
-	uc *usecases.UseCase
+	uc    *usecases.UseCase
+	cache domain.CacheDB
 }
 
-func New(uc *usecases.UseCase) *Handler {
-	return &Handler{uc: uc}
+func New(uc *usecases.UseCase, cache domain.CacheDB) *Handler {
+	return &Handler{uc: uc, cache: cache}
 }
 
 func sendJSON(w http.ResponseWriter, status int, v any) {
