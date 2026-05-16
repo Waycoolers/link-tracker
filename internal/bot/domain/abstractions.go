@@ -12,11 +12,11 @@ type BotClient interface {
 }
 
 type ScrapperClient interface {
-	RegisterChat(chatID int64) error
-	DeleteChat(chatID int64) error
-	AddLink(chatID int64, url string, tags, filters []string) error
-	RemoveLink(chatID int64, url string) error
-	GetLinks(chatID int64) ([]LinkResponse, error)
+	RegisterChat(ctx context.Context, chatID int64) error
+	DeleteChat(ctx context.Context, chatID int64) error
+	AddLink(ctx context.Context, chatID int64, url string, tags, filters []string) error
+	RemoveLink(ctx context.Context, chatID int64, url string) error
+	GetLinks(ctx context.Context, chatID int64) ([]LinkResponse, error)
 }
 
 type UserRepo interface {

@@ -12,6 +12,7 @@ import (
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/bot/bot"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/bot/config"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/bot/domain"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/fault_tolerance/rate_limiter"
 )
 
 type HTTPServer struct {
@@ -34,7 +35,7 @@ func (s *HTTPServer) newServer() *http.Server {
 	addr := fmt.Sprintf(":%d", s.config.Bot.ServerPort)
 	return &http.Server{
 		Addr:    addr,
-		Handler: mux,
+		Handler: rate_limiter.Middleware(s.config.Scrapper.FaultTolerance.RL)(mux),
 	}
 }
 

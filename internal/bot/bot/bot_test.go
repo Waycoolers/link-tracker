@@ -55,7 +55,7 @@ type mockScrapperClient struct {
 	links []domain.LinkResponse
 }
 
-func (s *mockScrapperClient) RegisterChat(chatID int64) error {
+func (s *mockScrapperClient) RegisterChat(_ context.Context, chatID int64) error {
 	if len(s.chats) == 0 {
 		s.chats = append(s.chats, chatID)
 		return nil
@@ -63,11 +63,11 @@ func (s *mockScrapperClient) RegisterChat(chatID int64) error {
 	return domain.ErrChatAlreadyExists
 }
 
-func (s *mockScrapperClient) DeleteChat(_ int64) error {
+func (s *mockScrapperClient) DeleteChat(_ context.Context, _ int64) error {
 	return nil
 }
 
-func (s *mockScrapperClient) AddLink(_ int64, url string, tags, _ []string) error {
+func (s *mockScrapperClient) AddLink(_ context.Context, _ int64, url string, tags, _ []string) error {
 	link := domain.LinkResponse{
 		URL:  url,
 		Tags: tags,
@@ -76,11 +76,11 @@ func (s *mockScrapperClient) AddLink(_ int64, url string, tags, _ []string) erro
 	return nil
 }
 
-func (s *mockScrapperClient) RemoveLink(_ int64, _ string) error {
+func (s *mockScrapperClient) RemoveLink(_ context.Context, _ int64, _ string) error {
 	return nil
 }
 
-func (s *mockScrapperClient) GetLinks(_ int64) ([]domain.LinkResponse, error) {
+func (s *mockScrapperClient) GetLinks(_ context.Context, _ int64) ([]domain.LinkResponse, error) {
 	links := make([]domain.LinkResponse, len(s.links))
 	for i, link := range s.links {
 		links[i] = domain.LinkResponse{

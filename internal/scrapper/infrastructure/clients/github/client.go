@@ -10,32 +10,44 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sony/gobreaker/v2"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/domain"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/fault_tolerance/circuit_breaker"
+	ftconfig "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/fault_tolerance/config"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/fault_tolerance/retries"
 )
 
 type Client struct {
+	cfg        *ftconfig.Config
 	httpClient *http.Client
 	token      string
 	baseURL    string
+	cb         *gobreaker.CircuitBreaker[*http.Response]
 }
 
-func NewClient(token string, timeout time.Duration) domain.ServiceClient {
+func NewClient(token string, cfg *ftconfig.Config) domain.ServiceClient {
 	return &Client{
-		httpClient: &http.Client{Timeout: timeout},
+		cfg:        cfg,
+		httpClient: &http.Client{Timeout: cfg.HTTPTimeout},
 		token:      token,
 		baseURL:    "https://api.github.com",
+		cb:         circuit_breaker.New(cfg.CB),
 	}
 }
 
-func NewClientWithBaseUrl(baseUrl string, token string, timeout time.Duration) domain.ServiceClient {
+func NewClientWithBaseUrl(baseUrl string, token string, cfg *ftconfig.Config) domain.ServiceClient {
 	return &Client{
-		httpClient: &http.Client{Timeout: timeout},
+		cfg:        cfg,
+		httpClient: &http.Client{Timeout: cfg.HTTPTimeout},
 		token:      token,
 		baseURL:    baseUrl,
+		cb:         circuit_breaker.New(cfg.CB),
 	}
 }
 
 func (c *Client) FetchLastUpdated(ctx context.Context, repoURL string) (time.Time, error) {
+	ctx, cancel := context.WithTimeout(ctx, c.cfg.HTTPTimeout)
+	defer cancel()
 	parts := strings.Split(strings.TrimPrefix(repoURL, "https://github.com/"), "/")
 	if len(parts) < 2 || parts[0] == "" || parts[1] == "" {
 		slog.Error("FetchLastUpdated: Repo URL format is invalid", "url", repoURL)
@@ -56,7 +68,9 @@ func (c *Client) FetchLastUpdated(ctx context.Context, repoURL string) (time.Tim
 	req.Header.Set("Accept", "application/vnd.github.v3+json")
 	req.Header.Set("User-Agent", "Link-Tracker-App/1.0")
 
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.cb.Execute(func() (*http.Response, error) {
+		return retries.DoWithRetry(ctx, c.httpClient, req, c.cfg.Retry)
+	})
 	if err != nil {
 		slog.Error("FetchLastUpdated: Request execution error", "error", err)
 		return time.Time{}, err
@@ -85,6 +99,8 @@ func (c *Client) FetchLastUpdated(ctx context.Context, repoURL string) (time.Tim
 }
 
 func (c *Client) FetchEvents(ctx context.Context, repoURL string, since time.Time) ([]domain.Event, error) {
+	ctx, cancel := context.WithTimeout(ctx, c.cfg.HTTPTimeout)
+	defer cancel()
 	owner, repo, err := parseGitHubRepo(repoURL)
 	if err != nil {
 		return nil, err
@@ -98,7 +114,9 @@ func (c *Client) FetchEvents(ctx context.Context, repoURL string, since time.Tim
 	req.Header.Set("Accept", "application/vnd.github.v3+json")
 	req.Header.Set("User-Agent", "Link-Tracker/1.0")
 
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.cb.Execute(func() (*http.Response, error) {
+		return retries.DoWithRetry(ctx, c.httpClient, req, c.cfg.Retry)
+	})
 	if err != nil {
 		return nil, err
 	}

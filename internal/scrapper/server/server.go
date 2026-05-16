@@ -9,6 +9,7 @@ import (
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/config"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/handlers"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/fault_tolerance/rate_limiter"
 )
 
 type HTTPServer struct {
@@ -18,10 +19,6 @@ type HTTPServer struct {
 }
 
 func New(cfg *config.Config, h *handlers.Handler) *HTTPServer {
-	mux := http.NewServeMux()
-	mux.HandleFunc("/tg-chat/", h.ChatHandler)
-	mux.HandleFunc("/links", h.LinksHandler)
-
 	return &HTTPServer{
 		config: cfg,
 		h:      h,
@@ -36,7 +33,7 @@ func (s *HTTPServer) newServer() *http.Server {
 	addr := fmt.Sprintf(":%d", s.config.Scrapper.ServerPort)
 	return &http.Server{
 		Addr:    addr,
-		Handler: mux,
+		Handler: rate_limiter.Middleware(s.config.Scrapper.FaultTolerance.RL)(mux),
 	}
 }
 

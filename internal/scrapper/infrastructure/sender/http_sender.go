@@ -8,22 +8,34 @@ import (
 	"io"
 	"net/http"
 
+	"github.com/sony/gobreaker/v2"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/domain"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/fault_tolerance/circuit_breaker"
+	ftconfig "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/fault_tolerance/config"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/fault_tolerance/retries"
 )
 
 type HTTPSender struct {
+	cfg    *ftconfig.Config
 	botURL string
 	client *http.Client
+	cb     *gobreaker.CircuitBreaker[*http.Response]
 }
 
-func NewHTTPSender(botURL string) domain.UpdateSender {
+func NewHTTPSender(botURL string, cfg *ftconfig.Config) domain.UpdateSender {
 	return &HTTPSender{
 		botURL: botURL,
-		client: &http.Client{},
+		client: &http.Client{
+			Timeout: cfg.HTTPTimeout,
+		},
+		cfg: cfg,
+		cb:  circuit_breaker.New(cfg.CB),
 	}
 }
 
 func (s *HTTPSender) SendUpdate(ctx context.Context, update domain.LinkUpdate) error {
+	ctx, cancel := context.WithTimeout(ctx, s.cfg.HTTPTimeout)
+	defer cancel()
 	data, err := json.Marshal(update)
 	if err != nil {
 		return err
@@ -33,7 +45,9 @@ func (s *HTTPSender) SendUpdate(ctx context.Context, update domain.LinkUpdate) e
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	resp, err := s.client.Do(req)
+	resp, err := s.cb.Execute(func() (*http.Response, error) {
+		return retries.DoWithRetry(ctx, s.client, req, s.cfg.Retry)
+	})
 	if err != nil {
 		return err
 	}

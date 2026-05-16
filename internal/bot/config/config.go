@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/joho/godotenv"
+	ftconfig "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/fault_tolerance/config"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/kafka"
 )
 
@@ -15,6 +16,7 @@ type Config struct {
 	Bot             *BotConfig
 	Scrapper        *ScrapperConfig
 	Kafka           *kafka.ConsumerConfig
+	FaultTolerance  float64
 	LogLevel        string
 	ShutdownTimeout time.Duration
 	SenderType      string
@@ -27,9 +29,9 @@ type BotConfig struct {
 }
 
 type ScrapperConfig struct {
-	Port        int
-	Url         string
-	HTTPTimeout int
+	Port           int
+	Url            string
+	FaultTolerance *ftconfig.Config
 }
 
 func Load() (*Config, error) {
@@ -73,7 +75,7 @@ func Load() (*Config, error) {
 		SenderType:      sender,
 	}
 
-	if sender == "kafka" {
+	if sender == "kafka" || sender == "fallback" {
 		kafkaCfg, err := kafka.LoadConsumerConfig()
 		if err != nil {
 			return nil, err
@@ -132,16 +134,15 @@ func loadScrapperConfig() (*ScrapperConfig, error) {
 		slog.Warn("not found SCRAPPER_URL")
 	}
 
-	httpTimeout := os.Getenv("HTTP_TIMEOUT")
-	if httpTimeout == "" {
-		httpTimeout = "10"
-		slog.Warn("not found HTTP_TIMEOUT")
-	}
-	httpTimeoutInt, err := strconv.Atoi(httpTimeout)
+	ft, err := ftconfig.Load()
 	if err != nil {
-		slog.Error("failed to convert HTTP_TIMEOUT to int")
+		slog.Error("failed to load fault tolerance config")
 		return nil, err
 	}
 
-	return &ScrapperConfig{Port: intScrapperPort, Url: scrapperURL, HTTPTimeout: httpTimeoutInt}, nil
+	return &ScrapperConfig{
+		Port:           intScrapperPort,
+		Url:            scrapperURL,
+		FaultTolerance: ft,
+	}, nil
 }
