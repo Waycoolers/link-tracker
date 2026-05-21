@@ -49,7 +49,8 @@
 
     KAFKA_UI_PORT=8082
     KAFKA_BROKERS=kafka1:9092,kafka2:9093,kafka3:9094
-    KAFKA_TOPIC=link-updates
+    KAFKA_RAW_TOPIC=link.raw-updates
+    KAFKA_PROCESSED_TOPIC=link.processed-updates
     
     PRODUCER_BATCH_SIZE=100
     PRODUCER_BATCH_TIMEOUT=10
@@ -62,6 +63,10 @@
     CACHE_TTL=300
     CSC=true
     CSC_TTL=60
+   
+    AI_PORT=8082
+    AI_URL=http://ai:8082
+    AI_TOKEN=ваш_токен_для_Hugging_Face_Inference_API
    ```
 
 2. **Запустить docker контейнеры** – в корне проекта выполнить команду:

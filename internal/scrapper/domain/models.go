@@ -34,6 +34,7 @@ type LinkUpdate struct {
 	ID          int64   `db:"id" json:"id"`
 	URL         string  `db:"url" json:"url"`
 	Description string  `db:"description" json:"description"`
+	Author      string  `db:"author" json:"author"`
 	TgChatIds   []int64 `db:"tg_chat_ids" json:"tg_chat_ids"`
 }
 

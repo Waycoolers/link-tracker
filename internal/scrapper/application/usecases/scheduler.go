@@ -43,6 +43,7 @@ func (uc *UseCase) GetEventUpdate(ctx context.Context, link *domain.TrackedLink,
 		ID:          0,
 		URL:         link.URL,
 		Description: desc,
+		Author:      event.Author,
 		TgChatIds:   chatIDs,
 	}, nil
 }

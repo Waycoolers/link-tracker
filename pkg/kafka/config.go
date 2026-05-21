@@ -84,7 +84,7 @@ func LoadConsumerConfig() (*ConsumerConfig, error) {
 
 	topic := os.Getenv("KAFKA_TOPIC")
 	if topic == "" {
-		topic = "link-updates"
+		topic = "link.raw-updates"
 		slog.Warn("not found KAFKA_TOPIC")
 	}
 
