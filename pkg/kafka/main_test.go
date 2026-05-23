@@ -6,7 +6,7 @@ import (
 	"os"
 	"testing"
 
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/testhelpers"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/testhelpers"
 )
 
 func TestMain(m *testing.M) {

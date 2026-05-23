@@ -18,6 +18,39 @@ services:
     networks:
       - link-tracker-net
 
+  ai:
+    build:
+      context: .
+      dockerfile: cmd/agent/Dockerfile
+    ports:
+      - "${AI_PORT}:${AI_PORT}"
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL}
+      KAFKA_BROKERS: kafka1:9092,kafka2:9093,kafka3:9094
+      KAFKA_TOPIC: ${KAFKA_RAW_TOPIC}
+      KAFKA_PROCESSED_TOPIC: ${KAFKA_PROCESSED_TOPIC}
+      CONSUMER_GROUP: ${CONSUMER_GROUP}
+      AI_TOKEN: ${AI_TOKEN}
+      CONFIG_PATH: config.yaml
+      HTTP_TIMEOUT: ${HTTP_TIMEOUT}
+      RETRIES_COUNT: ${RETRIES_COUNT}
+      RETRIES_DELAY: ${RETRIES_DELAY}
+      RETRIES_STATUSES: ${RETRIES_STATUSES}
+      CB_NAME: ${CB_NAME}
+      CB_MAX_REQUESTS: ${CB_MAX_REQUESTS}
+      CB_INTERVAL: ${CB_INTERVAL}
+      CB_TIMEOUT: ${CB_TIMEOUT}
+      CB_MINIMUM_REQUIRED_CALLS: ${CB_MINIMUM_REQUIRED_CALLS}
+      CB_FAILURE_RATE_THRESHOLD: ${CB_FAILURE_RATE_THRESHOLD}
+      RL_FREQUENCY: ${RL_FREQUENCY}
+      RL_BURST: ${RL_BURST}
+    depends_on:
+      kafka1:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - link-tracker-net
+
   scrapper:
     build:
       context: .
@@ -42,7 +75,7 @@ services:
       BATCH_SIZE: ${BATCH_SIZE}
       SENDER: ${SENDER}
       KAFKA_BROKERS: kafka1:9092,kafka2:9093,kafka3:9094
-      KAFKA_TOPIC: ${KAFKA_TOPIC}
+      KAFKA_TOPIC: ${KAFKA_RAW_TOPIC}
       PRODUCER_BATCH_SIZE: ${PRODUCER_BATCH_SIZE}
       PRODUCER_BATCH_TIMEOUT: ${PRODUCER_BATCH_TIMEOUT}
       CACHE_ADDRS: ${CACHE_ADDRS}
@@ -86,7 +119,7 @@ services:
       SHUTDOWN_TIMEOUT: ${SHUTDOWN_TIMEOUT}
       SENDER: ${SENDER}
       KAFKA_BROKERS: kafka1:9092,kafka2:9093,kafka3:9094
-      KAFKA_TOPIC: ${KAFKA_TOPIC}
+      KAFKA_TOPIC: ${KAFKA_PROCESSED_TOPIC}
       CONSUMER_GROUP: ${CONSUMER_GROUP}
       KAFKA_DLQ_TOPIC: ${KAFKA_DLQ_TOPIC}
       CONSUMER_MAX_RETRIES: ${CONSUMER_MAX_RETRIES}
