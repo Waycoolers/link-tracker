@@ -9,24 +9,23 @@ import (
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/agent/application/usecases"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/agent/config"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/agent/domain"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/agent/infrastructure/sender"
 )
 
 type KafkaConsumer struct {
 	cfg       *config.Config
 	reader    *kafka.Reader
 	processor *usecases.Processor
-	sender    *sender.KafkaSender
+	grouper   *usecases.Grouper
 }
 
-func NewKafkaConsumer(cfg *config.Config, proc *usecases.Processor, snd *sender.KafkaSender) *KafkaConsumer {
+func NewKafkaConsumer(cfg *config.Config, proc *usecases.Processor, grouper *usecases.Grouper) *KafkaConsumer {
 	reader := kafka.NewReader(kafka.ReaderConfig{
 		Brokers: cfg.Brokers,
 		Topic:   cfg.RawTopic,
 		GroupID: cfg.ConsumerGroup,
 	})
 	slog.Info("Agent Kafka consumer created", "brokers", cfg.Brokers, "topic", cfg.RawTopic, "group", cfg.ConsumerGroup)
-	return &KafkaConsumer{cfg: cfg, reader: reader, processor: proc, sender: snd}
+	return &KafkaConsumer{cfg: cfg, reader: reader, processor: proc, grouper: grouper}
 }
 
 func (c *KafkaConsumer) Run(ctx context.Context) {
@@ -55,11 +54,7 @@ func (c *KafkaConsumer) Run(ctx context.Context) {
 
 		processedUpdate, ok := c.processor.Process(ctx, &rawUpdate)
 		if ok && processedUpdate != nil {
-			err = c.sender.SendProcessedUpdate(ctx, processedUpdate)
-			if err != nil {
-				slog.Error("Failed to send processed update", "error", err)
-				continue
-			}
+			c.grouper.Add(ctx, processedUpdate)
 		} else {
 			slog.Info("Update filtered out", "id", rawUpdate.ID)
 		}

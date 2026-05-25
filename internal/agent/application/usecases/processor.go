@@ -13,7 +13,7 @@ type Processor struct {
 	summarizer domain.Summarizer
 }
 
-func New(cfg *config.Config, aiSummarizer domain.Summarizer) *Processor {
+func NewProcessor(cfg *config.Config, aiSummarizer domain.Summarizer) *Processor {
 	return &Processor{
 		cfg:        cfg,
 		summarizer: aiSummarizer,
@@ -38,12 +38,14 @@ func (p *Processor) Process(ctx context.Context, update *domain.RawUpdate) (*dom
 
 	finalDesc := p.summarize(ctx, update.Description)
 
+	priority := GetPriority(finalDesc, p.cfg.HighKeywords, p.cfg.LowKeywords)
+
 	return &domain.ProcessedUpdate{
 		ID:          update.ID,
 		URL:         update.URL,
 		Description: finalDesc,
 		TgChatIds:   update.TgChatIds,
-		Priority:    "HIGH",
+		Priority:    priority,
 	}, true
 }
 

@@ -15,8 +15,10 @@ type YAMLConfig struct {
 }
 
 type AIAgentConfig struct {
-	Filtering     FilteringConfig     `yaml:"filtering"`
-	Summarization SummarizationConfig `yaml:"summarization"`
+	Filtering      FilteringConfig      `yaml:"filtering"`
+	Summarization  SummarizationConfig  `yaml:"summarization"`
+	Prioritization PrioritizationConfig `yaml:"prioritization"`
+	Grouping       GroupingConfig       `yaml:"grouping"`
 }
 
 type FilteringConfig struct {
@@ -27,6 +29,15 @@ type FilteringConfig struct {
 
 type SummarizationConfig struct {
 	Threshold int `yaml:"threshold"`
+}
+
+type PrioritizationConfig struct {
+	HighKeywords []string `yaml:"high-keywords"`
+	LowKeywords  []string `yaml:"low-keywords"`
+}
+
+type GroupingConfig struct {
+	WindowMs int `yaml:"window-ms"`
 }
 
 type Config struct {
@@ -41,6 +52,9 @@ type Config struct {
 	ExcludedAuthors        []string
 	MinLength              int
 	SummarizationThreshold int
+	HighKeywords           []string
+	LowKeywords            []string
+	WindowMs               int
 
 	FaultTolerance *ftconfig.Config
 }
@@ -124,6 +138,9 @@ func Load() (*Config, error) {
 		ExcludedAuthors:        parsedYaml.AIAgent.Filtering.ExcludedAuthors,
 		MinLength:              parsedYaml.AIAgent.Filtering.MinLength,
 		SummarizationThreshold: parsedYaml.AIAgent.Summarization.Threshold,
+		HighKeywords:           parsedYaml.AIAgent.Prioritization.HighKeywords,
+		LowKeywords:            parsedYaml.AIAgent.Prioritization.LowKeywords,
+		WindowMs:               parsedYaml.AIAgent.Grouping.WindowMs,
 		FaultTolerance:         ft,
 	}, nil
 }
