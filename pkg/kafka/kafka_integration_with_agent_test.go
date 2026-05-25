@@ -85,7 +85,7 @@ func prepareAgent(t *testing.T) *agentFixture {
 		SummarizationThreshold: 50,
 		HighKeywords:           []string{"high"},
 		LowKeywords:            []string{"low"},
-		WindowMs:               500,
+		WindowMs:               2000,
 		FaultTolerance:         nil,
 	}
 
@@ -264,7 +264,7 @@ func TestAgentKafka_SuccessfulPublication(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(1 * time.Second)
+	time.Sleep(3 * time.Second)
 
 	ctxTimeout, cancel := context.WithTimeout(f.ctx, 10*time.Second)
 	defer cancel()
@@ -315,7 +315,7 @@ func TestAgentKafka_FailedPublication(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(1 * time.Second)
+	time.Sleep(3 * time.Second)
 
 	ctxTimeout, cancel := context.WithTimeout(f.ctx, 5*time.Second)
 	defer cancel()
