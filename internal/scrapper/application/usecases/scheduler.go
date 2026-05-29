@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/domain"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/metrics"
 )
 
 func (uc *UseCase) UpdateLastChecked(ctx context.Context, url string, t time.Time) error {
@@ -17,21 +16,15 @@ func (uc *UseCase) UpdateLastChecked(ctx context.Context, url string, t time.Tim
 func (uc *UseCase) GetNewEvents(ctx context.Context, link *domain.TrackedLink) ([]domain.Event, error) {
 	since := link.LastEventAt.UTC()
 	var fetcher domain.ServiceClient
-	var label string
 	if isGithub(link.URL) {
 		fetcher = uc.gh
-		label = "github.com"
 	} else if isStackOverflow(link.URL) {
 		fetcher = uc.so
-		label = "stackoverflow.com"
 	} else {
 		return nil, nil
 	}
 
-	start := time.Now()
 	events, err := fetcher.FetchEvents(ctx, link.URL, since)
-	duration := time.Since(start).Milliseconds()
-	metrics.ScrapperRequestDuration.WithLabelValues("external_source", label).Observe(float64(duration))
 	if err != nil {
 		return nil, err
 	}
@@ -41,10 +34,7 @@ func (uc *UseCase) GetNewEvents(ctx context.Context, link *domain.TrackedLink) (
 func (uc *UseCase) GetEventUpdate(ctx context.Context, link *domain.TrackedLink, event domain.Event) (*domain.LinkUpdate, error) {
 	desc := formatEvent(event)
 
-	start := time.Now()
 	chatIDs, err := uc.linkRepo.GetChatsByLink(ctx, link.URL)
-	duration := time.Since(start).Milliseconds()
-	metrics.ScrapperRequestDuration.WithLabelValues("database", "subscriptions").Observe(float64(duration))
 	if err != nil {
 		return nil, err
 	}
@@ -59,33 +49,15 @@ func (uc *UseCase) GetEventUpdate(ctx context.Context, link *domain.TrackedLink,
 }
 
 func (uc *UseCase) GetLinksBatch(ctx context.Context, limit, offset int) ([]*domain.TrackedLink, error) {
-	start := time.Now()
-	links, err := uc.linkRepo.GetLinksBatch(ctx, limit, offset)
-	duration := time.Since(start).Milliseconds()
-	metrics.ScrapperRequestDuration.WithLabelValues("database", "links").Observe(float64(duration))
-	if err != nil {
-		return nil, err
-	}
-	return links, nil
+	return uc.linkRepo.GetLinksBatch(ctx, limit, offset)
 }
 
 func (uc *UseCase) UpdateLastEvent(ctx context.Context, url string, t time.Time) error {
-	start := time.Now()
-	err := uc.linkRepo.UpdateLastEvent(ctx, url, t)
-	duration := time.Since(start).Milliseconds()
-	metrics.ScrapperRequestDuration.WithLabelValues("database", "links").Observe(float64(duration))
-	return err
+	return uc.linkRepo.UpdateLastEvent(ctx, url, t)
 }
 
 func (uc *UseCase) GetChatsByLink(ctx context.Context, url string) ([]int64, error) {
-	start := time.Now()
-	chats, err := uc.linkRepo.GetChatsByLink(ctx, url)
-	duration := time.Since(start).Milliseconds()
-	metrics.ScrapperRequestDuration.WithLabelValues("database", "subscriptions").Observe(float64(duration))
-	if err != nil {
-		return nil, err
-	}
-	return chats, nil
+	return uc.linkRepo.GetChatsByLink(ctx, url)
 }
 
 func isGithub(url string) bool {

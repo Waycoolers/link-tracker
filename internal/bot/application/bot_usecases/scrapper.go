@@ -2,10 +2,8 @@ package bot_usecases
 
 import (
 	"context"
-	"time"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/bot/domain"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/metrics"
 )
 
 type scrapperUseCase struct {
@@ -18,19 +16,11 @@ func newScrapperUseCase(userRepo domain.UserRepo, scrapperClient domain.Scrapper
 }
 
 func (uc *scrapperUseCase) AddLink(ctx context.Context, chatID int64, link string, tags []string, filters []string) error {
-	start := time.Now()
-	err := uc.scrapperClient.AddLink(ctx, chatID, link, tags, filters)
-	duration := time.Since(start).Milliseconds()
-	metrics.BotCommandDuration.WithLabelValues("scrapper_sync_api", "add_link").Observe(float64(duration))
-	return err
+	return uc.scrapperClient.AddLink(ctx, chatID, link, tags, filters)
 }
 
 func (uc *scrapperUseCase) UntrackLink(ctx context.Context, chatID int64, link string) error {
-	start := time.Now()
-	err := uc.scrapperClient.RemoveLink(ctx, chatID, link)
-	duration := time.Since(start).Milliseconds()
-	metrics.BotCommandDuration.WithLabelValues("scrapper_sync_api", "remove_link").Observe(float64(duration))
-	return err
+	return uc.scrapperClient.RemoveLink(ctx, chatID, link)
 }
 
 func (uc *scrapperUseCase) RegisterChatID(ctx context.Context, userID int64, chatID int64, name string, username string) error {
@@ -49,21 +39,13 @@ func (uc *scrapperUseCase) RegisterChatID(ctx context.Context, userID int64, cha
 		if err != nil {
 			return err
 		}
-
-		start := time.Now()
-		err = uc.scrapperClient.RegisterChat(ctx, chatID)
-		duration := time.Since(start).Milliseconds()
-		metrics.BotCommandDuration.WithLabelValues("scrapper_sync_api", "register_chat").Observe(float64(duration))
-		return err
+		return uc.scrapperClient.RegisterChat(ctx, chatID)
 	}
 	return domain.ErrChatAlreadyExists
 }
 
 func (uc *scrapperUseCase) GetLinks(ctx context.Context, chatID int64) ([]domain.LinkResponse, error) {
-	start := time.Now()
 	links, err := uc.scrapperClient.GetLinks(ctx, chatID)
-	duration := time.Since(start).Milliseconds()
-	metrics.BotCommandDuration.WithLabelValues("scrapper_sync_api", "get_links").Observe(float64(duration))
 	if err != nil {
 		return nil, err
 	}

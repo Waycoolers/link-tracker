@@ -11,7 +11,6 @@ import (
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/bot/bot"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/bot/domain"
 	k "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/kafka"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/metrics"
 )
 
 type KafkaConsumer struct {
@@ -142,7 +141,6 @@ func (c *KafkaConsumer) processUpdate(update *domain.LinkUpdate) error {
 		if err := c.bot.BotClient.SendMessage(chatID, text); err != nil {
 			return err
 		}
-		metrics.SentNotifications.Inc()
 	}
 	return nil
 }

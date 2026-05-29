@@ -9,12 +9,10 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/bot/bot"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/bot/config"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/bot/domain"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/fault_tolerance/rate_limiter"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/metrics"
 )
 
 type HTTPServer struct {
@@ -33,7 +31,6 @@ func New(bot *bot.Bot, cfg *config.Config) (*HTTPServer, error) {
 func (s *HTTPServer) newServer() *http.Server {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/updates", s.handleUpdates)
-	mux.Handle("/metrics", promhttp.Handler())
 
 	addr := fmt.Sprintf(":%d", s.config.Bot.ServerPort)
 	return &http.Server{
@@ -95,7 +92,6 @@ func (s *HTTPServer) handleUpdates(w http.ResponseWriter, r *http.Request) {
 			slog.Error("Failed to send update", "chat", chatID, "error", err)
 			failures++
 		}
-		metrics.SentNotifications.Inc()
 	}
 
 	if failures == len(update.TgChatIds) {

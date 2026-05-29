@@ -3,13 +3,11 @@ package handlers
 import (
 	"context"
 	"log/slog"
-	"time"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/bot/application/bot_usecases"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/bot/bot/commands"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/bot/bot/state"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/bot/domain"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/metrics"
 )
 
 type Handler struct {
@@ -85,13 +83,6 @@ func (h *Handler) HandleMessage(ctx context.Context, msg *domain.Message) {
 }
 
 func (h *Handler) cancel(_ context.Context, msg *domain.Message) {
-	metrics.BotCommandRequests.WithLabelValues("/cancel").Inc()
-	start := time.Now()
-	defer func() {
-		duration := time.Since(start).Milliseconds()
-		metrics.BotCommandDuration.WithLabelValues("command", "/cancel").Observe(float64(duration))
-	}()
-
 	chatID := msg.ChatID
 	h.sm.ScrapperSM.SetStep(state.Empty)
 	h.base.reply(chatID, "Действие отменено.")

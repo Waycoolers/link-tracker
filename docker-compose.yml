@@ -347,33 +347,6 @@ services:
       timeout: 5s
       retries: 5
 
-  prometheus:
-    image: prom/prometheus:latest
-    ports:
-      - "9090:9090"
-    volumes:
-      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - prometheus_data:/prometheus
-    command:
-      - '--config.file=/etc/prometheus/prometheus.yml'
-      - '--storage.tsdb.path=/prometheus'
-    networks:
-      - link-tracker-net
-
-  grafana:
-    image: grafana/grafana-oss:latest
-    ports:
-      - "3000:3000"
-    volumes:
-      - grafana_data:/var/lib/grafana
-    environment:
-      - GF_SECURITY_ADMIN_USER=admin
-      - GF_SECURITY_ADMIN_PASSWORD=admin
-    depends_on:
-      - prometheus
-    networks:
-      - link-tracker-net
-
 volumes:
   pg-data:
     name: link_tracker_pg_data
@@ -385,8 +358,6 @@ volumes:
   valkey-cluster_data-0:
   valkey-cluster_data-1:
   valkey-cluster_data-2:
-  prometheus_data:
-  grafana_data:
 
 networks:
   link-tracker-net:

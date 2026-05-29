@@ -5,11 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"time"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/bot/application/bot_usecases"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/bot/domain"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/metrics"
 )
 
 type baseHandler struct {
@@ -29,13 +27,6 @@ func (h *baseHandler) reply(chatID int64, text string) {
 }
 
 func (h *baseHandler) Start(ctx context.Context, msg *domain.Message) {
-	metrics.BotCommandRequests.WithLabelValues("/start").Inc()
-	start := time.Now()
-	defer func() {
-		duration := time.Since(start).Milliseconds()
-		metrics.BotCommandDuration.WithLabelValues("command", "/start").Observe(float64(duration))
-	}()
-
 	chatID := msg.ChatID
 	userID := msg.UserID
 	name := msg.FirstName
@@ -57,13 +48,6 @@ func (h *baseHandler) Start(ctx context.Context, msg *domain.Message) {
 }
 
 func (h *baseHandler) Help(ctx context.Context, msg *domain.Message) {
-	metrics.BotCommandRequests.WithLabelValues("/help").Inc()
-	start := time.Now()
-	defer func() {
-		duration := time.Since(start).Milliseconds()
-		metrics.BotCommandDuration.WithLabelValues("command", "/help").Observe(float64(duration))
-	}()
-
 	chatID := msg.ChatID
 
 	commands, err := h.uc.Base.Help(ctx)

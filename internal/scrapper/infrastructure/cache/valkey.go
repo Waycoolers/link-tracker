@@ -9,7 +9,6 @@ import (
 	"github.com/valkey-io/valkey-go"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/config"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/domain"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/metrics"
 )
 
 type Valkey struct {
@@ -39,11 +38,6 @@ func New(cfg *config.CacheConfig) (domain.CacheDB, error) {
 }
 
 func (v *Valkey) Get(ctx context.Context, key string) (string, error) {
-	start := time.Now()
-	defer func() {
-		duration := time.Since(start).Milliseconds()
-		metrics.ScrapperRequestDuration.WithLabelValues("valkey", "get").Observe(float64(duration))
-	}()
 	var resp valkey.ValkeyResult
 	if v.useCSC {
 		slog.Info("Using CSC")
@@ -66,21 +60,11 @@ func (v *Valkey) Get(ctx context.Context, key string) (string, error) {
 }
 
 func (v *Valkey) Put(ctx context.Context, key string, val string) error {
-	start := time.Now()
-	defer func() {
-		duration := time.Since(start).Milliseconds()
-		metrics.ScrapperRequestDuration.WithLabelValues("valkey", "put").Observe(float64(duration))
-	}()
 	cmd := v.c.B().Set().Key(key).Value(val).Ex(v.ttl).Build()
 	return v.c.Do(ctx, cmd).Error()
 }
 
 func (v *Valkey) Delete(ctx context.Context, key string) error {
-	start := time.Now()
-	defer func() {
-		duration := time.Since(start).Milliseconds()
-		metrics.ScrapperRequestDuration.WithLabelValues("valkey", "delete").Observe(float64(duration))
-	}()
 	cmd := v.c.B().Del().Key(key).Build()
 	return v.c.Do(ctx, cmd).Error()
 }

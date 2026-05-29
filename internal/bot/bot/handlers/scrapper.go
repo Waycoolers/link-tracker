@@ -6,12 +6,10 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
-	"time"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/bot/application/bot_usecases"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/bot/bot/state"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/bot/domain"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/metrics"
 )
 
 type scrapperHandler struct {
@@ -36,25 +34,12 @@ func (h *scrapperHandler) reply(chatID int64, text string) {
 }
 
 func (h *scrapperHandler) Track(_ context.Context, msg *domain.Message) {
-	metrics.BotCommandRequests.WithLabelValues("/track").Inc()
-	start := time.Now()
-	defer func() {
-		duration := time.Since(start).Milliseconds()
-		metrics.BotCommandDuration.WithLabelValues("command", "/track").Observe(float64(duration))
-	}()
-
 	chatID := msg.ChatID
 	h.sm.ScrapperSM.SetStep(state.AwaitingTrackLink)
 	h.reply(chatID, "Отправьте ссылку для отслеживания (или /cancel для отмены).")
 }
 
 func (h *scrapperHandler) HandleTrackLink(ctx context.Context, msg *domain.Message) {
-	start := time.Now()
-	defer func() {
-		duration := time.Since(start).Milliseconds()
-		metrics.BotCommandDuration.WithLabelValues("state", "awaiting_track_link").Observe(float64(duration))
-	}()
-
 	chatID := msg.ChatID
 	link := msg.Text
 
@@ -88,12 +73,6 @@ func (h *scrapperHandler) HandleTrackLink(ctx context.Context, msg *domain.Messa
 }
 
 func (h *scrapperHandler) HandleAwaitingTags(ctx context.Context, msg *domain.Message) {
-	start := time.Now()
-	defer func() {
-		duration := time.Since(start).Milliseconds()
-		metrics.BotCommandDuration.WithLabelValues("state", "awaiting_tags").Observe(float64(duration))
-	}()
-
 	chatID := msg.ChatID
 	text := msg.Text
 
@@ -119,13 +98,6 @@ func (h *scrapperHandler) HandleAwaitingTags(ctx context.Context, msg *domain.Me
 }
 
 func (h *scrapperHandler) Untrack(ctx context.Context, msg *domain.Message) {
-	metrics.BotCommandRequests.WithLabelValues("/untrack").Inc()
-	start := time.Now()
-	defer func() {
-		duration := time.Since(start).Milliseconds()
-		metrics.BotCommandDuration.WithLabelValues("command", "/untrack").Observe(float64(duration))
-	}()
-
 	chatID := msg.ChatID
 
 	links, err := h.uc.Scrapper.GetLinks(ctx, chatID)
@@ -144,12 +116,6 @@ func (h *scrapperHandler) Untrack(ctx context.Context, msg *domain.Message) {
 }
 
 func (h *scrapperHandler) HandleUntrackLink(ctx context.Context, msg *domain.Message) {
-	start := time.Now()
-	defer func() {
-		duration := time.Since(start).Milliseconds()
-		metrics.BotCommandDuration.WithLabelValues("state", "awaiting_untrack_link").Observe(float64(duration))
-	}()
-
 	chatID := msg.ChatID
 	link := msg.Text
 
@@ -172,25 +138,12 @@ func (h *scrapperHandler) HandleUntrackLink(ctx context.Context, msg *domain.Mes
 }
 
 func (h *scrapperHandler) List(_ context.Context, msg *domain.Message) {
-	metrics.BotCommandRequests.WithLabelValues("/list").Inc()
-	start := time.Now()
-	defer func() {
-		duration := time.Since(start).Milliseconds()
-		metrics.BotCommandDuration.WithLabelValues("command", "/list").Observe(float64(duration))
-	}()
-
 	chatID := msg.ChatID
 	h.sm.ScrapperSM.SetStep(state.AwaitingTagsForGetList)
 	h.reply(chatID, "Введи теги через запятую (или отправь «-» для пропуска).\nМожешь отправить /cancel")
 }
 
 func (h *scrapperHandler) HandleAwaitingTagsForGetList(ctx context.Context, msg *domain.Message) {
-	start := time.Now()
-	defer func() {
-		duration := time.Since(start).Milliseconds()
-		metrics.BotCommandDuration.WithLabelValues("state", "awaiting_tags_for_get_list").Observe(float64(duration))
-	}()
-
 	chatID := msg.ChatID
 	text := msg.Text
 
