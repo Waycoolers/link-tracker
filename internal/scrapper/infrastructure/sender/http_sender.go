@@ -7,12 +7,14 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"time"
 
 	"github.com/sony/gobreaker/v2"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/domain"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/fault_tolerance/circuit_breaker"
 	ftconfig "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/fault_tolerance/config"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/fault_tolerance/retries"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/metrics"
 )
 
 type HTTPSender struct {
@@ -34,6 +36,11 @@ func NewHTTPSender(botURL string, cfg *ftconfig.Config) domain.UpdateSender {
 }
 
 func (s *HTTPSender) SendUpdate(ctx context.Context, update domain.LinkUpdate) error {
+	start := time.Now()
+	defer func() {
+		duration := time.Since(start).Milliseconds()
+		metrics.ScrapperRequestDuration.WithLabelValues("http_sender", s.botURL).Observe(float64(duration))
+	}()
 	ctx, cancel := context.WithTimeout(ctx, s.cfg.HTTPTimeout)
 	defer cancel()
 	data, err := json.Marshal(update)

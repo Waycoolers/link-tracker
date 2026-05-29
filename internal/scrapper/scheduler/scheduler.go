@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"strings"
 	"sync"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/application/usecases"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/config"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/domain"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/metrics"
 )
 
 type Scheduler struct {
@@ -54,6 +56,9 @@ func (s *Scheduler) processAllLinks(ctx context.Context) {
 	workers := s.cfg.WorkersCount
 	offset := 0
 
+	countGHLinks := 0
+	countSOLinks := 0
+
 	for {
 		links, err := s.uc.GetLinksBatch(ctx, batchSize, offset)
 		if err != nil {
@@ -63,9 +68,20 @@ func (s *Scheduler) processAllLinks(ctx context.Context) {
 		if len(links) == 0 {
 			break
 		}
+		for _, link := range links {
+			if strings.Contains(link.URL, "github.com") {
+				countGHLinks++
+			}
+			if strings.Contains(link.URL, "stackoverflow.com") {
+				countSOLinks++
+			}
+		}
 		s.processBatch(ctx, links, workers)
 		offset += len(links)
 	}
+
+	metrics.LinksOnTrack.WithLabelValues("github.com").Set(float64(countGHLinks))
+	metrics.LinksOnTrack.WithLabelValues("stackoverflow.com").Set(float64(countSOLinks))
 }
 
 func (s *Scheduler) processBatch(ctx context.Context, links []*domain.TrackedLink, workers int) {
