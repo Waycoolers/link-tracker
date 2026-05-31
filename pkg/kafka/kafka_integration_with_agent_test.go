@@ -3,6 +3,7 @@ package kafka_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"testing"
 	"time"
@@ -72,21 +73,28 @@ func prepareAgent(t *testing.T) *agentFixture {
 	})
 
 	cfg := &config.Config{
+		LogLevel:               "",
 		Brokers:                globalKafkaBrokers,
 		RawTopic:               rawTopic,
 		ProcessedTopic:         processedTopic,
 		ConsumerGroup:          fmt.Sprintf("agent-group-%d", uniqueSuffix),
+		AIToken:                "",
 		StopWords:              []string{"spam"},
 		ExcludedAuthors:        []string{"bad-author"},
 		MinLength:              10,
 		SummarizationThreshold: 50,
+		HighKeywords:           []string{"high"},
+		LowKeywords:            []string{"low"},
+		WindowMs:               2000,
+		FaultTolerance:         nil,
 	}
 
 	summarizer := &mockSummarizer{threshold: cfg.SummarizationThreshold}
-	proc := usecases.New(cfg, summarizer)
+	proc := usecases.NewProcessor(cfg, summarizer)
 	snd := sender.NewKafkaSender(cfg.Brokers, cfg.ProcessedTopic)
+	grouper := usecases.NewGrouper(cfg, snd)
 
-	f.agentConsumer = consumer.NewKafkaConsumer(cfg, proc, snd)
+	f.agentConsumer = consumer.NewKafkaConsumer(cfg, proc, grouper)
 
 	go f.agentConsumer.Run(f.ctx)
 
@@ -210,5 +218,113 @@ func TestAgentKafka_InvalidMessage(t *testing.T) {
 	}
 	if processedUpdate.Description != validUpdate.Description {
 		t.Errorf("Expected recovery message Description %s, got %s", validUpdate.Description, processedUpdate.Description)
+	}
+}
+
+func TestAgentKafka_SuccessfulPublication(t *testing.T) {
+	f := prepareAgent(t)
+	defer f.cleanup()
+
+	update1 := domain.RawUpdate{
+		ID:          0,
+		URL:         "https://github.com/Repo/Test1",
+		Description: "test test test big test high",
+		Author:      "good-author",
+		TgChatIds:   []int64{123},
+	}
+
+	update2 := domain.RawUpdate{
+		ID:          1,
+		URL:         "https://github.com/Repo/Test2",
+		Description: "test test test big test low very low",
+		Author:      "good-author",
+		TgChatIds:   []int64{123},
+	}
+
+	value1, err := json.Marshal(update1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	value2, err := json.Marshal(update2)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = f.producer.WriteMessages(f.ctx, kafka.Message{
+		Key:   []byte(update1.URL),
+		Value: value1,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = f.producer.WriteMessages(f.ctx, kafka.Message{
+		Key:   []byte(update2.URL),
+		Value: value2,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(3 * time.Second)
+
+	ctxTimeout, cancel := context.WithTimeout(f.ctx, 10*time.Second)
+	defer cancel()
+
+	msg, err := f.reader.ReadMessage(ctxTimeout)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var processedUpdate domain.ProcessedUpdate
+	err = json.Unmarshal(msg.Value, &processedUpdate)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if processedUpdate.ID != update1.ID {
+		t.Errorf("Expected ID %d, got %d", update1.ID, processedUpdate.ID)
+	}
+	if processedUpdate.URL != update1.URL {
+		t.Errorf("Expected URL %s, got %s", update1.URL, processedUpdate.URL)
+	}
+	expectedDescription := "1. test test test big test high\n2. test test test big test low very low\n"
+	if processedUpdate.Description != expectedDescription {
+		t.Errorf("Expected description %s, got %s", expectedDescription, processedUpdate.Description)
+	}
+}
+
+func TestAgentKafka_FailedPublication(t *testing.T) {
+	f := prepareAgent(t)
+	defer f.cleanup()
+
+	update := domain.RawUpdate{
+		ID:          0,
+		URL:         "https://github.com/Repo/Test",
+		Description: "test test test big test high spam",
+		Author:      "good-author",
+		TgChatIds:   []int64{123},
+	}
+
+	value, err := json.Marshal(update)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = f.producer.WriteMessages(f.ctx, kafka.Message{
+		Key:   []byte(update.URL),
+		Value: value,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(3 * time.Second)
+
+	ctxTimeout, cancel := context.WithTimeout(f.ctx, 5*time.Second)
+	defer cancel()
+
+	_, err = f.reader.ReadMessage(ctxTimeout)
+	if err == nil {
+		t.Fatal("Expected error, got none")
+	}
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Expected DeadlineExceeded error, got %v", err)
 	}
 }

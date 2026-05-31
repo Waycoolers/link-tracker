@@ -31,11 +31,12 @@ func main() {
 
 	aiSummarizer := summarizer.New(cfg)
 
-	proc := usecases.New(cfg, aiSummarizer)
+	proc := usecases.NewProcessor(cfg, aiSummarizer)
 	snd := sender.NewKafkaSender(cfg.Brokers, cfg.ProcessedTopic)
 	defer snd.Close()
+	grouper := usecases.NewGrouper(cfg, snd)
 
-	cons := consumer.NewKafkaConsumer(cfg, proc, snd)
+	cons := consumer.NewKafkaConsumer(cfg, proc, grouper)
 
 	slog.Info("Starting AI Agent Service")
 	go cons.Run(ctx)

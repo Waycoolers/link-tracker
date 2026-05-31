@@ -31,7 +31,7 @@ func prepare(t *testing.T, cfg *config.Config) *fixture {
 
 	summarizer := &mockSummarizer{threshold: cfg.SummarizationThreshold}
 
-	processor := New(cfg, summarizer)
+	processor := NewProcessor(cfg, summarizer)
 
 	return &fixture{
 		ctx:       ctx,
