@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/bot/bot"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/bot/config"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/bot/domain"
@@ -32,6 +33,7 @@ func New(bot *bot.Bot, cfg *config.Config) (*HTTPServer, error) {
 func (s *HTTPServer) newServer() *http.Server {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/updates", s.handleUpdates)
+	mux.Handle("/metrics", promhttp.Handler())
 
 	addr := fmt.Sprintf(":%d", s.config.Bot.ServerPort)
 	return &http.Server{

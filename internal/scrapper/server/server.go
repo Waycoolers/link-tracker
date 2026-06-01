@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/config"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/handlers"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/fault_tolerance/rate_limiter"
@@ -57,6 +58,7 @@ func (s *HTTPServer) newServer() *http.Server {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/tg-chat", s.h.ChatHandler)
 	mux.HandleFunc("/links", s.h.LinksHandler)
+	mux.Handle("/metrics", promhttp.Handler())
 
 	h := MetricsMiddleware(mux)
 	addr := fmt.Sprintf(":%d", s.config.Scrapper.ServerPort)
