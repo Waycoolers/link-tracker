@@ -80,3 +80,11 @@
     ![img_14.png](images/img_14.png)
 
 
+## Бонусы
+
+1. Отправка метрик по Push-модели (Prometheus Pushgateway).
+2. Настроен Alerting на метрику потребления RAM (High RAM usage > 500MB) с отправкой уведомлений в Telegram через Contact Point.
+
+    ![img_15.png](images/img_15.png)
+
+    ![img_16.png](images/img_16.png)  ![img_17.png](images/img_17.png)
