@@ -3,10 +3,12 @@ package sender
 import (
 	"context"
 	"encoding/json"
+	"time"
 
 	"github.com/segmentio/kafka-go"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/domain"
 	k "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/kafka"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/metrics"
 )
 
 type KafkaSender struct {
@@ -27,6 +29,11 @@ func NewKafkaSender(cfg *k.ProducerConfig) *KafkaSender {
 }
 
 func (s *KafkaSender) SendUpdate(ctx context.Context, update domain.LinkUpdate) error {
+	start := time.Now()
+	defer func() {
+		duration := time.Since(start).Milliseconds()
+		metrics.ScrapperRequestDuration.WithLabelValues("kafka", s.writer.Topic).Observe(float64(duration))
+	}()
 	data, err := json.Marshal(update)
 	if err != nil {
 		return err

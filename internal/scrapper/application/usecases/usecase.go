@@ -2,8 +2,10 @@ package usecases
 
 import (
 	"context"
+	"time"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/scrapper/domain"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/metrics"
 )
 
 type UseCase struct {
@@ -18,15 +20,26 @@ func New(chatRepo domain.ChatRepo, linkRepo domain.LinkRepo, gh domain.ServiceCl
 }
 
 func (uc *UseCase) RegisterChat(ctx context.Context, chatID int64) error {
-	return uc.chatRepo.CreateChat(ctx, chatID)
+	start := time.Now()
+	err := uc.chatRepo.CreateChat(ctx, chatID)
+	duration := time.Since(start).Milliseconds()
+	metrics.ScrapperRequestDuration.WithLabelValues("database", "chats").Observe(float64(duration))
+	return err
 }
 
 func (uc *UseCase) DeleteChat(ctx context.Context, chatID int64) error {
-	return uc.chatRepo.DeleteChat(ctx, chatID)
+	start := time.Now()
+	err := uc.chatRepo.DeleteChat(ctx, chatID)
+	duration := time.Since(start).Milliseconds()
+	metrics.ScrapperRequestDuration.WithLabelValues("database", "chats").Observe(float64(duration))
+	return err
 }
 
 func (uc *UseCase) AddLink(ctx context.Context, chatID int64, req domain.AddLinkRequest) (*domain.LinkResponse, error) {
+	start := time.Now()
 	link, err := uc.linkRepo.AddLink(ctx, chatID, req.Link, req.Tags, req.Filters)
+	duration := time.Since(start).Milliseconds()
+	metrics.ScrapperRequestDuration.WithLabelValues("database", "links").Observe(float64(duration))
 	if err != nil {
 		return nil, err
 	}
@@ -39,7 +52,10 @@ func (uc *UseCase) AddLink(ctx context.Context, chatID int64, req domain.AddLink
 }
 
 func (uc *UseCase) RemoveLink(ctx context.Context, chatID int64, req domain.RemoveLinkRequest) (*domain.LinkResponse, error) {
+	start := time.Now()
 	links, err := uc.linkRepo.GetLinks(ctx, chatID)
+	duration := time.Since(start).Milliseconds()
+	metrics.ScrapperRequestDuration.WithLabelValues("database", "links").Observe(float64(duration))
 	if err != nil {
 		return nil, err
 	}
@@ -53,7 +69,10 @@ func (uc *UseCase) RemoveLink(ctx context.Context, chatID int64, req domain.Remo
 	if found == nil {
 		return nil, domain.ErrLinkNotFound
 	}
+	start = time.Now()
 	err = uc.linkRepo.RemoveLink(ctx, chatID, req.Link)
+	duration = time.Since(start).Milliseconds()
+	metrics.ScrapperRequestDuration.WithLabelValues("database", "links").Observe(float64(duration))
 	if err != nil {
 		return nil, err
 	}
@@ -66,7 +85,10 @@ func (uc *UseCase) RemoveLink(ctx context.Context, chatID int64, req domain.Remo
 }
 
 func (uc *UseCase) GetLinks(ctx context.Context, chatID int64) (*domain.ListLinksResponse, error) {
+	start := time.Now()
 	links, err := uc.linkRepo.GetLinks(ctx, chatID)
+	duration := time.Since(start).Milliseconds()
+	metrics.ScrapperRequestDuration.WithLabelValues("database", "links").Observe(float64(duration))
 	if err != nil {
 		return nil, err
 	}
@@ -87,7 +109,10 @@ func (uc *UseCase) GetLinks(ctx context.Context, chatID int64) (*domain.ListLink
 
 func (uc *UseCase) GetLinkUsers(ctx context.Context, link *domain.TrackedLink) ([]int64, error) {
 	url := link.URL
+	start := time.Now()
 	chats, err := uc.linkRepo.GetChatsByLink(ctx, url)
+	duration := time.Since(start).Milliseconds()
+	metrics.ScrapperRequestDuration.WithLabelValues("database", "subscriptions").Observe(float64(duration))
 	if err != nil {
 		return nil, err
 	}

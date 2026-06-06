@@ -92,12 +92,12 @@
 ### Результаты нагрузочных тестов
 **1. Без кэширования**
 
-![img.png](img.png)
+![img.png](images/img.png)
 
 **2. С кэшированием в Valkey**
 
-![img_1.png](img_1.png)
+![img_1.png](images/img_1.png)
 
 **3. С client side caching**
 
-![img_2.png](img_2.png)
+![img_2.png](images/img_2.png)
